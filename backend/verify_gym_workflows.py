@@ -173,6 +173,7 @@ async def run_phase9_suite() -> None:
             assert all(c.scheduled_at.hour == 10 for c in sched_classes)  # 18:00 Asia/Manila
 
             admin = (await db.execute(select(User).where(User.email == "admin@thedgym.com"))).scalar_one()
+            ivan = next(t for t in trainers if t.full_name == "Coach Ivan")
             kresler = next(t for t in trainers if t.full_name == "Coach Kresler")
             marta = next(t for t in trainers if t.full_name == "Coach Marta")
             member_user = (
@@ -184,7 +185,9 @@ async def run_phase9_suite() -> None:
             kresler_tok = create_access_token({"sub": str(kresler.id), "role": kresler.role.value})
             marta_tok = create_access_token({"sub": str(marta.id), "role": marta.role.value})
             member_tok = create_access_token({"sub": str(member_user.id), "role": member_user.role.value})
+            ivan_id = ivan.id
             kresler_id = kresler.id
+            marta_id = marta.id
 
         print("[PASS] 1. Client questionnaire seeders (7 plans, 3 coaches, 6PM TABATA/HIIT) idempotent")
 
@@ -309,7 +312,73 @@ async def run_phase9_suite() -> None:
             r_tabata = await ac.get(f"/api/classes/{tabata_id}", headers=marta_hdrs)
             assert r_tabata.json()["enrolled_count"] == 1
 
-            print("[PASS] 3. Coaches, 90-min Boxing PT booking/approval, and 6PM TABATA enrollment verified")
+            # Trainer class creation, coach-scope lock & anti-impersonation RBAC
+            class_dt = (now_utc + timedelta(days=5)).replace(hour=10, minute=0, second=0, microsecond=0)
+            r_trainer_create = await ac.post(
+                "/api/classes",
+                headers=marta_hdrs,
+                json={
+                    "name": "Trainer Owned Barbell Class",
+                    "class_type": "strength",
+                    "coach_id": ivan_id,
+                    "scheduled_at": class_dt.isoformat(),
+                    "duration_minutes": 60,
+                    "max_capacity": 15,
+                    "location": "Main Floor",
+                },
+            )
+            assert r_trainer_create.status_code == 201, r_trainer_create.text
+            marta_class = r_trainer_create.json()
+            assert marta_class["coach_id"] == marta_id
+            assert marta_class["coach_name"] == "Coach Marta"
+            marta_class_id = marta_class["id"]
+
+            r_trainer_patch_own = await ac.patch(
+                f"/api/classes/{marta_class_id}",
+                headers=marta_hdrs,
+                json={"status": "ongoing"},
+            )
+            assert r_trainer_patch_own.status_code == 200, r_trainer_patch_own.text
+            assert r_trainer_patch_own.json()["status"] == "ongoing"
+
+            r_trainer_reassign = await ac.patch(
+                f"/api/classes/{marta_class_id}",
+                headers=marta_hdrs,
+                json={"coach_id": ivan_id},
+            )
+            assert r_trainer_reassign.status_code == 403, r_trainer_reassign.text
+
+            r_other_trainer_patch = await ac.patch(
+                f"/api/classes/{marta_class_id}",
+                headers=kresler_hdrs,
+                json={"status": "cancelled"},
+            )
+            assert r_other_trainer_patch.status_code == 403, r_other_trainer_patch.text
+
+            r_admin_create = await ac.post(
+                "/api/classes",
+                headers=admin_hdrs,
+                json={
+                    "name": "Admin Assigned Strength",
+                    "class_type": "strength",
+                    "coach_id": kresler_id,
+                    "scheduled_at": class_dt.isoformat(),
+                },
+            )
+            assert r_admin_create.status_code == 201, r_admin_create.text
+            assert r_admin_create.json()["coach_id"] == kresler_id
+
+            r_member_create_denied = await ac.post(
+                "/api/classes",
+                headers=member_hdrs,
+                json={
+                    "name": "Unauthorized Member Class",
+                    "scheduled_at": class_dt.isoformat(),
+                },
+            )
+            assert r_member_create_denied.status_code == 403, r_member_create_denied.text
+
+            print("[PASS] 3. Coaches, 90-min Boxing PT, 6PM TABATA, and trainer class creation RBAC verified")
 
             # Suite 4: The 9 Core Business KPIs & Finance Summary Parity
             # Add a renewal (2nd paid plan for created_member_ids[0] expiring in 4 days -> upcoming_expirations_7d)

@@ -146,10 +146,13 @@ async def create_class_session(
     payload: ClassSessionCreate,
     request: Request,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_roles([UserRole.ADMIN, UserRole.STAFF])),
+    current_user: User = Depends(require_roles([UserRole.ADMIN, UserRole.STAFF, UserRole.TRAINER])),
 ):
     """Create a new class session."""
-    session = ClassSession(**payload.model_dump())
+    session_data = payload.model_dump()
+    if current_user.role == UserRole.TRAINER:
+        session_data["coach_id"] = current_user.id
+    session = ClassSession(**session_data)
     db.add(session)
     await db.flush()
     await record_audit_log(
@@ -234,7 +237,7 @@ async def update_class_session(
     session_id: int,
     payload: ClassSessionUpdate,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_roles([UserRole.ADMIN, UserRole.STAFF])),
+    current_user: User = Depends(require_roles([UserRole.ADMIN, UserRole.STAFF, UserRole.TRAINER])),
 ):
     """Update a class session."""
     session = await _load_session(session_id, db)
@@ -242,6 +245,18 @@ async def update_class_session(
         raise HTTPException(status_code=404, detail="Class session not found.")
 
     update_data = payload.model_dump(exclude_unset=True)
+    if current_user.role == UserRole.TRAINER:
+        if session.coach_id != current_user.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Trainers can only update their own class sessions.",
+            )
+        if "coach_id" in update_data and update_data["coach_id"] != current_user.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Trainers cannot reassign a class session to another coach.",
+            )
+
     for key, val in update_data.items():
         setattr(session, key, val)
 

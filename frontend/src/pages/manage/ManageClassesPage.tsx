@@ -4,6 +4,7 @@ import { Dumbbell } from 'lucide-react'
 import { gsap } from 'gsap'
 import { useGSAP } from '@gsap/react'
 import { api } from '@/services/api'
+import { useAuth } from '@/context/AuthContext'
 import { SEO } from '@/components/ui/SEO'
 import { CollapsibleTablePreview } from '@/components/ui/CollapsibleTablePreview'
 import { CLASS_TYPE_LABELS } from '@/constants/coaches'
@@ -26,11 +27,13 @@ function SessionCard({
   memberOptions,
   onUpdate,
   onExpandRequest,
+  canEditStatus = true,
 }: {
   session: ClassSession
   memberOptions: SelectOption[]
   onUpdate: () => void
   onExpandRequest?: () => void
+  canEditStatus?: boolean
 }) {
   const [selectedMemberId, setSelectedMemberId] = useState<number | ''>('')
   const [enrollLoading, setEnrollLoading] = useState(false)
@@ -152,12 +155,12 @@ function SessionCard({
               <button
                 key={s}
                 onClick={() => handleStatusChange(s)}
-                disabled={session.status === s}
+                disabled={!canEditStatus || session.status === s}
                 className={`text-xs px-3 py-1.5 rounded-lg border transition-colors ${
                   session.status === s
                     ? 'bg-white/10 text-white border-white/20'
                     : 'border-white/10 text-white/50 hover:text-white hover:border-white/30'
-                }`}
+                } disabled:opacity-50 disabled:cursor-not-allowed`}
               >
                 {s.charAt(0).toUpperCase() + s.slice(1)}
               </button>
@@ -230,17 +233,19 @@ function SessionCard({
 
 function CreateSessionModal({
   trainerOptions,
+  lockedCoachId,
   onClose,
   onCreated,
 }: {
   trainerOptions: SelectOption[]
+  lockedCoachId: number | null
   onClose: () => void
   onCreated: () => void
 }) {
   const [form, setForm] = useState({
     name: '',
     description: '',
-    coach_id: '',
+    coach_id: lockedCoachId ? String(lockedCoachId) : '',
     class_type: 'tabata',
     scheduled_at: '',
     duration_minutes: 60,
@@ -250,6 +255,8 @@ function CreateSessionModal({
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const effectiveCoachId = lockedCoachId ?? (form.coach_id ? parseInt(form.coach_id, 10) : '')
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
@@ -258,7 +265,7 @@ function CreateSessionModal({
       await api.createClassSession({
         name: form.name,
         description: form.description || undefined,
-        coach_id: form.coach_id ? parseInt(form.coach_id) : undefined,
+        coach_id: lockedCoachId ?? (form.coach_id ? parseInt(form.coach_id, 10) : undefined),
         class_type: form.class_type,
         scheduled_at: new Date(form.scheduled_at).toISOString(),
         duration_minutes: form.duration_minutes,
@@ -319,8 +326,13 @@ function CreateSessionModal({
               <SearchableSelect
                 label="Assigned Coach"
                 placeholder="Choose coach…"
-                value={form.coach_id ? parseInt(form.coach_id) : ''}
-                onChange={(id) => setForm((f) => ({ ...f, coach_id: id.toString() }))}
+                value={effectiveCoachId}
+                onChange={(id) => {
+                  if (lockedCoachId === null) {
+                    setForm((f) => ({ ...f, coach_id: id.toString() }))
+                  }
+                }}
+                disabled={lockedCoachId !== null}
                 options={trainerOptions}
                 idColLabel="ID"
                 nameColLabel="COACH NAME"
@@ -423,6 +435,7 @@ function CreateSessionModal({
 // Main Page
 
 export function ManageClassesPage() {
+  const { user } = useAuth()
   const [sessions, setSessions] = useState<ClassSession[]>([])
   const [members, setMembers] = useState<Member[]>([])
   const [trainers, setTrainers] = useState<TrainerProfile[]>([])
@@ -473,12 +486,28 @@ export function ManageClassesPage() {
     subtitle: m.email || m.phone || undefined,
   }))
 
-  const trainerOptions: SelectOption[] = trainers.map((t) => ({
+  const isTrainer = user?.role === 'trainer'
+  const lockedCoachId = isTrainer && user ? user.id : null
+
+  const baseTrainerOptions: SelectOption[] = trainers.map((t) => ({
     id: t.id,
     codeOrId: `ID #${t.id}`,
     name: t.full_name,
     subtitle: t.specialties?.slice(0, 2).join(', ') || t.email,
   }))
+
+  const trainerOptions: SelectOption[] =
+    lockedCoachId !== null && user && !trainers.some((t) => t.id === user.id)
+      ? [
+          {
+            id: user.id,
+            codeOrId: `ID #${user.id}`,
+            name: user.full_name,
+            subtitle: user.email,
+          },
+          ...baseTrainerOptions,
+        ]
+      : baseTrainerOptions
 
   const filtered = statusFilter === 'all' ? sessions : sessions.filter((s) => s.status === statusFilter)
 
@@ -563,6 +592,7 @@ export function ManageClassesPage() {
                 memberOptions={memberOptions}
                 onUpdate={loadData}
                 onExpandRequest={() => setIsPreviewExpanded(true)}
+                canEditStatus={!isTrainer || s.coach_id === user?.id}
               />
             ))}
           </div>
@@ -572,6 +602,7 @@ export function ManageClassesPage() {
       {showCreate && (
         <CreateSessionModal
           trainerOptions={trainerOptions}
+          lockedCoachId={lockedCoachId}
           onClose={() => setShowCreate(false)}
           onCreated={loadData}
         />
