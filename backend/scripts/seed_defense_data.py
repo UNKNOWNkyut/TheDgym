@@ -247,9 +247,14 @@ async def _cleanup_junk_and_reset(db: AsyncSession, keep_member_emails: set[str]
         ):
             await db.execute(delete(model).where(col.in_(junk_member_ids)))
 
-    # 2. Remove junk User accounts
+    # 2. Remove junk non-privileged User accounts (never remove ADMIN, STAFF, or TRAINER accounts)
     all_users = (await db.execute(select(User))).scalars().all()
-    junk_user_ids = [u.id for u in all_users if u.email.strip().lower() not in keep_all_user_emails]
+    junk_user_ids = [
+        u.id
+        for u in all_users
+        if u.role not in (UserRole.ADMIN, UserRole.STAFF, UserRole.TRAINER)
+        and u.email.strip().lower() not in keep_all_user_emails
+    ]
     if junk_user_ids:
         for model, col in (
             (ClassSession, ClassSession.coach_id),
