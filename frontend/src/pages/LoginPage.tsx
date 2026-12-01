@@ -21,6 +21,7 @@ const DEMO_ACCOUNTS = [
   { role: 'Nicole Reyes', email: 'nicole.reyes@thedgym.com', pass: 'member12345', badge: 'Verified Plan' },
   { role: 'Christian Bautista', email: 'christian.bautista@thedgym.com', pass: 'member12345', badge: 'Verified Plan' },
   { role: 'Jasmine Villanueva', email: 'jasmine.villanueva@thedgym.com', pass: 'member12345', badge: 'Verified Plan' },
+  { role: 'Harry Collantes', email: 'harry.collantes@gmail.com', pass: 'member12345', badge: 'At-Risk' },
 ]
 
 function sanitizeInternalRedirect(raw: string | null): string | null {
@@ -66,6 +67,10 @@ function getDemoBadgeClass(badge: string, isLight: boolean): string {
       return isLight
         ? 'bg-amber-600/10 text-amber-800 border border-amber-600/25'
         : 'bg-amber-500/10 text-amber-400 border border-amber-500/25'
+    case 'At-Risk':
+      return isLight
+        ? 'bg-red-600/10 text-red-700 border border-red-600/25'
+        : 'bg-red-500/10 text-red-400 border border-red-500/25'
     default:
       return isLight
         ? 'bg-zinc-900/5 text-zinc-600 border border-zinc-900/10'

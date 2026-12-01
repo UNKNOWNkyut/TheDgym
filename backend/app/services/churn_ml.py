@@ -100,56 +100,71 @@ def train_baseline_model(save: bool = True) -> Dict[str, float]:
     """
     MODEL_DIR.mkdir(parents=True, exist_ok=True)
     np.random.seed(42)
-    n_samples = 400
 
-    # 1. Generate Retained / Consistent Lifters (60% of data)
-    n_retained = int(n_samples * 0.65)
-    retained_freq = np.random.uniform(2.5, 5.5, n_retained)
+    # 1. Retained / Consistent Lifters (260 samples)
+    n_retained = 260
+    retained_freq = np.random.uniform(2.6, 5.5, n_retained)
     retained_recency = np.random.randint(1, 6, n_retained)
-    retained_visits_30d = np.clip(np.random.normal(14, 3, n_retained).astype(int), 8, 25)
+    retained_visits_30d = np.clip(np.random.normal(14, 3, n_retained).astype(int), 10, 25)
     retained_classes = np.random.poisson(3.0, n_retained)
     retained_pt = np.random.poisson(1.5, n_retained)
     retained_tenure = np.random.randint(60, 400, n_retained)
     retained_rev = np.random.uniform(2000, 15000, n_retained)
-    retained_momentum = np.random.uniform(0.65, 1.0, n_retained)
+    retained_momentum = np.random.uniform(0.68, 1.0, n_retained)
     labels_retained = np.zeros(n_retained, dtype=int)
 
-    # 2. Generate At-Risk / Churning Lifters (35% of data)
-    n_churn = n_samples - n_retained
-    churn_freq = np.random.uniform(0.1, 1.5, n_churn)
-    churn_recency = np.random.randint(12, 45, n_churn)
-    churn_visits_30d = np.clip(np.random.normal(2, 1.5, n_churn).astype(int), 0, 5)
+    # 2. Borderline / Moderate-Engagement Cohort (100 samples for calibrated MEDIUM risk)
+    n_moderate = 100
+    mod_freq = np.random.uniform(1.4, 2.4, n_moderate)
+    mod_recency = np.random.randint(5, 12, n_moderate)
+    mod_visits_30d = np.clip(np.random.normal(7.5, 1.5, n_moderate).astype(int), 5, 10)
+    mod_classes = np.random.poisson(1.0, n_moderate)
+    mod_pt = np.random.poisson(0.4, n_moderate)
+    mod_tenure = np.random.randint(30, 220, n_moderate)
+    mod_rev = np.random.uniform(1500, 6000, n_moderate)
+    mod_momentum = np.random.uniform(0.35, 0.65, n_moderate)
+    labels_mod = (np.random.uniform(0.0, 1.0, n_moderate) < 0.55).astype(int)
+
+    # 3. At-Risk / Churning Lifters (140 samples)
+    n_churn = 140
+    churn_freq = np.random.uniform(0.1, 1.3, n_churn)
+    churn_recency = np.random.randint(13, 45, n_churn)
+    churn_visits_30d = np.clip(np.random.normal(2, 1.5, n_churn).astype(int), 0, 4)
     churn_classes = np.random.poisson(0.4, n_churn)
     churn_pt = np.random.poisson(0.2, n_churn)
     churn_tenure = np.random.randint(15, 200, n_churn)
     churn_rev = np.random.uniform(500, 4000, n_churn)
-    churn_momentum = np.random.uniform(0.05, 0.35, n_churn)
+    churn_momentum = np.random.uniform(0.05, 0.32, n_churn)
     labels_churn = np.ones(n_churn, dtype=int)
+
+    n_samples = n_retained + n_moderate + n_churn
 
     # Combine datasets
     X = np.column_stack([
-        np.concatenate([retained_freq, churn_freq]),
-        np.concatenate([retained_recency, churn_recency]),
-        np.concatenate([retained_visits_30d, churn_visits_30d]),
-        np.concatenate([retained_classes, churn_classes]),
-        np.concatenate([retained_pt, churn_pt]),
-        np.concatenate([retained_tenure, churn_tenure]),
-        np.concatenate([retained_rev, churn_rev]),
-        np.concatenate([retained_momentum, churn_momentum]),
+        np.concatenate([retained_freq, mod_freq, churn_freq]),
+        np.concatenate([retained_recency, mod_recency, churn_recency]),
+        np.concatenate([retained_visits_30d, mod_visits_30d, churn_visits_30d]),
+        np.concatenate([retained_classes, mod_classes, churn_classes]),
+        np.concatenate([retained_pt, mod_pt, churn_pt]),
+        np.concatenate([retained_tenure, mod_tenure, churn_tenure]),
+        np.concatenate([retained_rev, mod_rev, churn_rev]),
+        np.concatenate([retained_momentum, mod_momentum, churn_momentum]),
     ]).astype(np.float64)
-    y = np.concatenate([labels_retained, labels_churn])
+    y = np.concatenate([labels_retained, labels_mod, labels_churn])
 
     # Standardize features
     scaler = StandardScaler()
     X_scaled = scaler.fit_transform(X)
 
-    # Train XGBoost
+    # Train XGBoost with mild regularization so borderline cohorts score in MEDIUM tier
     model = XGBClassifier(
         max_depth=3,
-        learning_rate=0.08,
-        n_estimators=100,
+        learning_rate=0.06,
+        n_estimators=80,
         subsample=0.85,
         colsample_bytree=0.85,
+        reg_lambda=2.5,
+        min_child_weight=3,
         eval_metric="logloss",
         random_state=42,
     )
