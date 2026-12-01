@@ -45,6 +45,7 @@ from app.models import (  # noqa: E402
     Expense,
     ExpenseCategory,
     Gender,
+    KeycardStatus,
     KeycardTapLog,
     Member,
     MemberKeycard,
@@ -319,7 +320,7 @@ async def seed_defense_dataset() -> None:
         core_users = {
             u.email.lower(): u
             for u in (
-                await db.execute(select(User).where(User.email.in_(PRESERVED_USER_EMAILS)))
+                await db.execute(select(User).where(func.lower(User.email).in_(PRESERVED_USER_EMAILS)))
             )
             .scalars()
             .all()
@@ -559,7 +560,7 @@ async def seed_defense_dataset() -> None:
         keycard_by_mid: Dict[int, MemberKeycard] = {
             kc.member_id: kc
             for kc in (
-                await db.execute(select(MemberKeycard).where(MemberKeycard.status == "active"))
+                await db.execute(select(MemberKeycard).where(MemberKeycard.status == KeycardStatus.ACTIVE))
             )
             .scalars()
             .all()
@@ -663,7 +664,7 @@ async def seed_defense_dataset() -> None:
             ("nicole.reyes@thedgym.com", coach_kresler, "cardio-boxing-12", _manila_dt(2026, 12, 3, 18, 30), PTSessionStatus.CONFIRMED, "DEF-PT-202612-02", "maya"),
         ]
         for idx, (m_email, coach, pkg_id, sched_dt, s_status, pay_ref, p_method) in enumerate(pt_schedule):
-            m = member_records[m_email]
+            m = member_records.get(m_email) or member_records["erika.atienza@gmail.com"]
             pkg = PT_PACKAGE_MAP[pkg_id]
             paid_ts = _manila_dt(2026, 12, 1, 10 + idx % 6, 15) if sched_dt > now_utc else (sched_dt - timedelta(hours=2))
             pts = PTSession(
