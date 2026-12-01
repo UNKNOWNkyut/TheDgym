@@ -1,6 +1,15 @@
-// Shared TypeScript types for Phase 1 UI components
+// Shared TypeScript types for unified design-system UI primitives
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger'
+export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'pill'
 export type ButtonSize = 'sm' | 'md' | 'lg'
 
-export type BadgeVariant = 'default' | 'success' | 'warning' | 'danger' | 'info' | 'red'
+export type BadgeVariant =
+  | 'default'
+  | 'primary'
+  | 'accent'
+  | 'secondary'
+  | 'success'
+  | 'warning'
+  | 'danger'
+  | 'info'
+  | 'red'

@@ -4,7 +4,6 @@ import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { useGSAP } from '@gsap/react'
 import { SEO } from '@/components/ui/SEO'
-import { Badge } from '@/components/ui/Badge'
 import { Card } from '@/components/ui/Card'
 import { GYM_INFO } from '@/constants/gymInfo'
 
@@ -93,19 +92,6 @@ export function PrivacyPolicyPage() {
         className="border-b border-zinc-200 dark:border-white/8 section-padding bg-white/70 dark:bg-black"
       >
         <div className="container-dgym">
-          <div className="policy-hero-item flex flex-wrap items-center gap-2 mb-4">
-            <Badge
-              variant="default"
-              size="sm"
-              className="!bg-zinc-200/80 dark:!bg-white/10 !text-zinc-800 dark:!text-white/80 !border-zinc-300 dark:!border-white/10"
-            >
-              LEGAL COMPLIANCE
-            </Badge>
-            <span className="text-xs uppercase font-mono tracking-widest text-zinc-600 dark:text-white/50">
-              PHILIPPINE DATA PRIVACY ACT OF 2012 (RA 10173)
-            </span>
-          </div>
-
           <h1 className="policy-hero-item font-display text-4xl sm:text-6xl md:text-7xl font-black uppercase tracking-tight text-zinc-950 dark:text-white mb-6 max-w-4xl">
             Privacy Policy
           </h1>
@@ -116,7 +102,7 @@ export function PrivacyPolicyPage() {
             collects, manages, and protects athlete records.
           </p>
 
-          <div className="policy-hero-item flex flex-wrap items-center gap-y-2 gap-x-6 text-xs text-zinc-500 dark:text-white/45 font-mono">
+          <div className="policy-hero-item flex flex-wrap items-center gap-y-2 gap-x-6 text-xs text-zinc-500 dark:text-neutral-400">
             <span>EFFECTIVE DATE: OCTOBER 2026</span>
             <span aria-hidden="true">•</span>
             <span>LAST REVISED: OCTOBER 2026</span>
@@ -130,11 +116,11 @@ export function PrivacyPolicyPage() {
       <div ref={contentRef} className="container-dgym py-12 md:py-20">
         {/* Document Navigation Tabs */}
         <div className="flex flex-wrap items-center justify-between gap-4 mb-10 pb-6 border-b border-zinc-200 dark:border-white/8">
-          <div className="flex items-center gap-2 p-1 rounded-xl border border-zinc-200 dark:border-white/10 bg-white dark:bg-[#0f0f12] w-fit shadow-xs dark:shadow-none">
+          <div className="flex items-center gap-2 p-1 rounded-xl border border-zinc-200 dark:border-white/10 bg-white dark:bg-surface w-fit shadow-xs dark:shadow-none">
             <Link
               to="/privacy"
               aria-current="page"
-              className="flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider font-mono bg-red text-white shadow-sm transition-all"
+              className="flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider bg-red text-white shadow-sm transition-all"
             >
               <svg
                 width="14"
@@ -154,7 +140,7 @@ export function PrivacyPolicyPage() {
             </Link>
             <Link
               to="/terms"
-              className="flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold uppercase tracking-wider font-mono text-zinc-600 dark:text-white/60 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-white/5 transition-all"
+              className="flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold uppercase tracking-wider text-zinc-600 dark:text-white/60 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-white/5 transition-all"
             >
               <svg
                 width="14"
@@ -176,7 +162,7 @@ export function PrivacyPolicyPage() {
             </Link>
           </div>
 
-          <p className="text-xs text-zinc-500 dark:text-white/45 font-mono">
+          <p className="text-xs text-zinc-500 dark:text-neutral-400">
             Standalone Page: <span className="text-zinc-900 dark:text-white">thedgym.com/privacy</span>
           </p>
         </div>
@@ -185,8 +171,8 @@ export function PrivacyPolicyPage() {
           {/* Quick Navigation Sidebar */}
           <aside className="lg:col-span-4">
             <div className="lg:sticky lg:top-28 space-y-6">
-              <Card className="p-6 !border-zinc-200 dark:!border-white/10 !bg-white dark:!bg-[#0f0f12] !shadow-sm dark:!shadow-none">
-                <h2 className="text-xs font-bold uppercase tracking-widest text-zinc-500 dark:text-white/45 font-mono mb-4">
+              <Card className="p-6 !border-zinc-200 dark:!border-white/10 !bg-white dark:!bg-surface !shadow-sm dark:!shadow-none">
+                <h2 className="text-xs font-bold uppercase tracking-widest text-zinc-500 dark:text-neutral-400 mb-4">
                   POLICY TABLE OF CONTENTS
                 </h2>
                 <nav className="space-y-1.5" aria-label="Privacy Policy Sections">
@@ -213,8 +199,8 @@ export function PrivacyPolicyPage() {
               </Card>
 
               {/* Key Trust Highlights */}
-              <Card className="p-6 !border-zinc-200 dark:!border-white/10 !bg-white/90 dark:!bg-[#0f0f12]/60 !shadow-sm dark:!shadow-none space-y-4">
-                <h3 className="text-xs font-bold uppercase tracking-widest text-zinc-500 dark:text-white/45 font-mono">
+              <Card className="p-6 !border-zinc-200 dark:!border-white/10 !bg-white/90 dark:!bg-surface/60 !shadow-sm dark:!shadow-none space-y-4">
+                <h3 className="text-xs font-bold uppercase tracking-widest text-zinc-500 dark:text-neutral-400">
                   OUR PRIVACY COMMITMENTS
                 </h3>
                 <div className="space-y-3 text-xs text-zinc-700 dark:text-white/75">
@@ -251,9 +237,6 @@ export function PrivacyPolicyPage() {
           <div className="lg:col-span-8 space-y-12 text-zinc-700 dark:text-white/80 leading-relaxed text-sm md:text-base">
             {/* Section 1 */}
             <section id="introduction" className="reveal-card scroll-mt-28 space-y-4">
-              <span className="text-xs uppercase font-mono font-bold tracking-widest text-red">
-                SECTION 01
-              </span>
               <h2 className="font-display text-2xl md:text-3xl font-bold uppercase tracking-tight text-zinc-950 dark:text-white">
                 1. Introduction &amp; Statutory Scope
               </h2>
@@ -286,9 +269,6 @@ export function PrivacyPolicyPage() {
 
             {/* Section 2 */}
             <section id="data-collected" className="reveal-card scroll-mt-28 space-y-4">
-              <span className="text-xs uppercase font-mono font-bold tracking-widest text-red">
-                SECTION 02
-              </span>
               <h2 className="font-display text-2xl md:text-3xl font-bold uppercase tracking-tight text-zinc-950 dark:text-white">
                 2. Information We Collect
               </h2>
@@ -348,9 +328,6 @@ export function PrivacyPolicyPage() {
 
             {/* Section 3 */}
             <section id="processing-purpose" className="reveal-card scroll-mt-28 space-y-4">
-              <span className="text-xs uppercase font-mono font-bold tracking-widest text-red">
-                SECTION 03
-              </span>
               <h2 className="font-display text-2xl md:text-3xl font-bold uppercase tracking-tight text-zinc-950 dark:text-white">
                 3. How We Use Your Information
               </h2>
@@ -388,9 +365,6 @@ export function PrivacyPolicyPage() {
 
             {/* Section 4 */}
             <section id="ai-analytics" className="reveal-card scroll-mt-28 space-y-4">
-              <span className="text-xs uppercase font-mono font-bold tracking-widest text-red">
-                SECTION 04
-              </span>
               <h2 className="font-display text-2xl md:text-3xl font-bold uppercase tracking-tight text-zinc-950 dark:text-white">
                 4. AI &amp; Retention Analytics Processing
               </h2>
@@ -409,7 +383,7 @@ export function PrivacyPolicyPage() {
                   re-engagement support (such as complimentary coaching check-ins or renewal
                   reminders) delivered through your authenticated portal notifications.
                 </p>
-                <p className="text-zinc-500 dark:text-white/55 text-[11px] font-mono">
+                <p className="text-zinc-500 dark:text-white/55 text-[11px]">
                   * Note: We do not license, transfer, or expose member telemetry to external data
                   brokers or advertisers.
                 </p>
@@ -418,9 +392,6 @@ export function PrivacyPolicyPage() {
 
             {/* Section 5 */}
             <section id="security" className="reveal-card scroll-mt-28 space-y-4">
-              <span className="text-xs uppercase font-mono font-bold tracking-widest text-red">
-                SECTION 05
-              </span>
               <h2 className="font-display text-2xl md:text-3xl font-bold uppercase tracking-tight text-zinc-950 dark:text-white">
                 5. Data Protection &amp; Security Controls
               </h2>
@@ -458,9 +429,6 @@ export function PrivacyPolicyPage() {
 
             {/* Section 6 */}
             <section id="sharing" className="reveal-card scroll-mt-28 space-y-4">
-              <span className="text-xs uppercase font-mono font-bold tracking-widest text-red">
-                SECTION 06
-              </span>
               <h2 className="font-display text-2xl md:text-3xl font-bold uppercase tracking-tight text-zinc-950 dark:text-white">
                 6. Third-Party Sharing &amp; Disclosure
               </h2>
@@ -491,9 +459,6 @@ export function PrivacyPolicyPage() {
 
             {/* Section 7 */}
             <section id="retention-period" className="reveal-card scroll-mt-28 space-y-4">
-              <span className="text-xs uppercase font-mono font-bold tracking-widest text-red">
-                SECTION 07
-              </span>
               <h2 className="font-display text-2xl md:text-3xl font-bold uppercase tracking-tight text-zinc-950 dark:text-white">
                 7. Data Retention &amp; Erasure Schedule
               </h2>
@@ -512,9 +477,6 @@ export function PrivacyPolicyPage() {
 
             {/* Section 8 */}
             <section id="member-rights" className="reveal-card scroll-mt-28 space-y-4">
-              <span className="text-xs uppercase font-mono font-bold tracking-widest text-red">
-                SECTION 08
-              </span>
               <h2 className="font-display text-2xl md:text-3xl font-bold uppercase tracking-tight text-zinc-950 dark:text-white">
                 8. Your Rights Under Republic Act No. 10173
               </h2>
@@ -524,7 +486,7 @@ export function PrivacyPolicyPage() {
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
                 <div className="p-3.5 rounded-xl border border-zinc-200 dark:border-white/8 bg-white dark:bg-white/[0.02] shadow-xs dark:shadow-none">
-                  <p className="font-bold text-zinc-950 dark:text-white text-xs uppercase font-mono mb-1">
+                  <p className="font-bold text-zinc-950 dark:text-white text-xs uppercase mb-1">
                     Right to Be Informed
                   </p>
                   <p className="text-[11px] text-zinc-600 dark:text-white/65">
@@ -532,7 +494,7 @@ export function PrivacyPolicyPage() {
                   </p>
                 </div>
                 <div className="p-3.5 rounded-xl border border-zinc-200 dark:border-white/8 bg-white dark:bg-white/[0.02] shadow-xs dark:shadow-none">
-                  <p className="font-bold text-zinc-950 dark:text-white text-xs uppercase font-mono mb-1">
+                  <p className="font-bold text-zinc-950 dark:text-white text-xs uppercase mb-1">
                     Right to Access
                   </p>
                   <p className="text-[11px] text-zinc-600 dark:text-white/65">
@@ -540,7 +502,7 @@ export function PrivacyPolicyPage() {
                   </p>
                 </div>
                 <div className="p-3.5 rounded-xl border border-zinc-200 dark:border-white/8 bg-white dark:bg-white/[0.02] shadow-xs dark:shadow-none">
-                  <p className="font-bold text-zinc-950 dark:text-white text-xs uppercase font-mono mb-1">
+                  <p className="font-bold text-zinc-950 dark:text-white text-xs uppercase mb-1">
                     Right to Rectification
                   </p>
                   <p className="text-[11px] text-zinc-600 dark:text-white/65">
@@ -548,7 +510,7 @@ export function PrivacyPolicyPage() {
                   </p>
                 </div>
                 <div className="p-3.5 rounded-xl border border-zinc-200 dark:border-white/8 bg-white dark:bg-white/[0.02] shadow-xs dark:shadow-none">
-                  <p className="font-bold text-zinc-950 dark:text-white text-xs uppercase font-mono mb-1">
+                  <p className="font-bold text-zinc-950 dark:text-white text-xs uppercase mb-1">
                     Right to Erasure or Blocking
                   </p>
                   <p className="text-[11px] text-zinc-600 dark:text-white/65">
@@ -560,9 +522,6 @@ export function PrivacyPolicyPage() {
 
             {/* Section 9 */}
             <section id="cctv-facility" className="reveal-card scroll-mt-28 space-y-4">
-              <span className="text-xs uppercase font-mono font-bold tracking-widest text-red">
-                SECTION 09
-              </span>
               <h2 className="font-display text-2xl md:text-3xl font-bold uppercase tracking-tight text-zinc-950 dark:text-white">
                 9. Facility Surveillance &amp; Physical Safety (CCTV)
               </h2>
@@ -582,9 +541,6 @@ export function PrivacyPolicyPage() {
 
             {/* Section 10 */}
             <section id="cookies" className="reveal-card scroll-mt-28 space-y-4">
-              <span className="text-xs uppercase font-mono font-bold tracking-widest text-red">
-                SECTION 10
-              </span>
               <h2 className="font-display text-2xl md:text-3xl font-bold uppercase tracking-tight text-zinc-950 dark:text-white">
                 10. Cookies &amp; Session Storage
               </h2>
@@ -597,9 +553,6 @@ export function PrivacyPolicyPage() {
 
             {/* Section 11 */}
             <section id="contact-dpo" className="reveal-card scroll-mt-28 space-y-4">
-              <span className="text-xs uppercase font-mono font-bold tracking-widest text-red">
-                SECTION 11
-              </span>
               <h2 className="font-display text-2xl md:text-3xl font-bold uppercase tracking-tight text-zinc-950 dark:text-white">
                 11. Data Protection Officer (DPO) Contact Details
               </h2>
@@ -607,9 +560,9 @@ export function PrivacyPolicyPage() {
                 If you have inquiries, complaints, or wish to exercise your data subject rights
                 under RA 10173, you may contact our Data Protection Office directly:
               </p>
-              <Card className="p-6 !border-zinc-200 dark:!border-white/10 !bg-white dark:!bg-[#0f0f12] !shadow-sm dark:!shadow-none">
+              <Card className="p-6 !border-zinc-200 dark:!border-white/10 !bg-white dark:!bg-surface !shadow-sm dark:!shadow-none">
                 <div className="space-y-3 text-xs sm:text-sm">
-                  <p className="text-zinc-950 dark:text-white font-bold uppercase tracking-wider font-mono">
+                  <p className="text-zinc-950 dark:text-white font-bold uppercase tracking-wider">
                     The DGym Data Protection Office
                   </p>
                   <p className="text-zinc-700 dark:text-white/75">
@@ -650,7 +603,7 @@ export function PrivacyPolicyPage() {
                       thedgym.com/contact
                     </Link>
                   </p>
-                  <p className="text-zinc-500 dark:text-white/45 text-[11px] pt-2 border-t border-zinc-200 dark:border-white/8 font-mono">
+                  <p className="text-zinc-500 dark:text-neutral-400 text-[11px] pt-2 border-t border-zinc-200 dark:border-white/8">
                     Inquiries are addressed within fifteen (15) business days in accordance with
                     NPC guidelines.
                   </p>

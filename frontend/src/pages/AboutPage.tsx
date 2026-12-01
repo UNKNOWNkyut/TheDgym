@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { useGSAP } from '@gsap/react'
+import { GlowGlassCard } from '@/components/ui/GlowGlassCard'
 import { SEO } from '@/components/ui/SEO'
 import { GYM_INFO } from '@/constants/gymInfo'
 
@@ -76,9 +77,6 @@ export function AboutPage() {
       {/* Page header */}
       <div ref={heroRef} className="border-b border-zinc-200 dark:border-white/8 section-padding">
         <div className="container-dgym">
-          <p className="about-hero-item text-xs font-semibold uppercase tracking-widest text-zinc-500 dark:text-zinc-400 mb-4">
-            Our story • Rosario, Batangas
-          </p>
           <h1 className="about-hero-item font-display text-5xl md:text-7xl font-black uppercase tracking-tight text-zinc-950 dark:text-white mb-6 max-w-3xl">
             About The DGym
           </h1>
@@ -92,9 +90,6 @@ export function AboutPage() {
         {/* Mission */}
         <div className="reveal grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-zinc-500 dark:text-zinc-400 mb-3">
-              What we&apos;re about
-            </p>
             <h2 className="font-display text-3xl md:text-4xl font-bold uppercase tracking-tight text-zinc-950 dark:text-white mb-5">
               Elevate Your Fitness Journey
             </h2>
@@ -128,24 +123,23 @@ export function AboutPage() {
 
         {/* Values */}
         <div className="reveal">
-          <p className="text-xs font-semibold uppercase tracking-widest text-zinc-500 dark:text-zinc-400 mb-3">
-            What drives us
-          </p>
           <h2 className="font-display text-3xl md:text-4xl font-bold uppercase tracking-tight text-zinc-950 dark:text-white mb-10">
             Our Standards
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
             {STANDARDS.map((v) => (
-              <div
+              <GlowGlassCard
                 key={v.label}
-                className="p-6 rounded-xl border border-zinc-200 dark:border-white/8 bg-white dark:bg-surface hover:border-zinc-300 dark:hover:border-white/15 shadow-xs dark:shadow-none transition-colors duration-200"
+                surfaceVariant="adaptive"
+                className="rounded-xl"
+                innerClassName="p-6"
               >
                 <div className="w-1 h-8 bg-red rounded-full mb-4" aria-hidden="true" />
                 <h3 className="font-display text-xl font-bold uppercase tracking-wide text-zinc-950 dark:text-white mb-2">
                   {v.label}
                 </h3>
                 <p className="text-sm text-zinc-600 dark:text-white/65 leading-relaxed">{v.body}</p>
-              </div>
+              </GlowGlassCard>
             ))}
           </div>
         </div>
@@ -153,14 +147,11 @@ export function AboutPage() {
         {/* Location note */}
         <div className="reveal p-8 rounded-2xl border border-zinc-200 dark:border-white/8 bg-white dark:bg-surface shadow-xs dark:shadow-none flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="max-w-2xl">
-            <p className="text-xs font-semibold uppercase tracking-widest text-zinc-500 dark:text-white/45 mb-2">
-              Location &amp; Hours
-            </p>
             <h2 className="font-display text-2xl font-bold uppercase tracking-wide text-zinc-950 dark:text-white mb-1">
               {GYM_INFO.streetAddress}
             </h2>
             <p className="text-sm text-zinc-600 dark:text-white/65 mb-2">{GYM_INFO.landmark}</p>
-            <p className="text-xs font-mono text-zinc-500 dark:text-white/55">
+            <p className="text-xs text-zinc-500 dark:text-white/55">
               {GYM_INFO.operatingHoursSummary}
             </p>
           </div>

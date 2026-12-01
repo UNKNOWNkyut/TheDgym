@@ -12,37 +12,51 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 const variantClasses: Record<ButtonVariant, string> = {
   primary: [
     'bg-red text-white',
-    'hover:bg-red-hover hover:shadow-[0_0_24px_rgba(229,32,26,0.4)]',
-    'active:scale-[0.97]',
-    'disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:shadow-none',
+    'hover:bg-red-hover active:bg-red-active shadow-sm hover:shadow-[0_0_20px_rgba(229,9,19,0.35)]',
+    'active:scale-[0.98]',
+    'disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:shadow-none',
   ].join(' '),
 
   secondary: [
-    'border border-white/15 text-white bg-transparent',
-    'hover:bg-white/5 hover:border-white/25',
-    'active:scale-[0.97]',
-    'disabled:opacity-40 disabled:cursor-not-allowed',
+    'bg-surface-2 text-white border border-white/12',
+    'hover:bg-surface-3 hover:border-white/20',
+    'active:scale-[0.98]',
+    'disabled:opacity-45 disabled:cursor-not-allowed',
+  ].join(' '),
+
+  outline: [
+    'bg-transparent text-primary-400 border border-red',
+    'hover:bg-red/15 hover:text-white',
+    'active:scale-[0.98]',
+    'disabled:opacity-45 disabled:cursor-not-allowed',
   ].join(' '),
 
   ghost: [
-    'text-white/70 bg-transparent',
-    'hover:text-white hover:bg-white/5',
-    'active:scale-[0.97]',
-    'disabled:opacity-40 disabled:cursor-not-allowed',
+    'text-neutral-200 bg-transparent',
+    'hover:text-white hover:bg-white/8',
+    'active:scale-[0.98]',
+    'disabled:opacity-45 disabled:cursor-not-allowed',
   ].join(' '),
 
   danger: [
     'bg-danger text-white',
     'hover:brightness-110',
-    'active:scale-[0.97]',
-    'disabled:opacity-40 disabled:cursor-not-allowed',
+    'active:scale-[0.98]',
+    'disabled:opacity-45 disabled:cursor-not-allowed',
+  ].join(' '),
+
+  pill: [
+    'bg-[#f8f3f3] text-[#09080a] rounded-full',
+    'hover:bg-red hover:text-white hover:-translate-y-0.5 hover:shadow-[0_0_24px_rgba(229,9,19,0.45)]',
+    'active:scale-[0.98]',
+    'disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:transform-none',
   ].join(' '),
 }
 
 const sizeClasses: Record<ButtonSize, string> = {
   sm: 'text-sm px-4 py-2 min-h-[36px]',
-  md: 'text-sm px-6 py-3 min-h-[44px]',
-  lg: 'text-base px-8 py-4 min-h-[52px]',
+  md: 'text-sm px-5 py-2.5 min-h-[44px]',
+  lg: 'text-base px-7 py-3.5 min-h-[52px]',
 }
 
 export function Button({
@@ -59,14 +73,17 @@ export function Button({
     <button
       className={[
         'inline-flex items-center justify-center gap-2',
-        'font-semibold rounded-lg',
+        'font-body font-semibold',
+        variant === 'pill' ? 'rounded-full' : 'rounded-lg',
         'transition-all duration-150 cursor-pointer',
-        'focus-visible:outline-2 focus-visible:outline-white/50 focus-visible:outline-offset-2',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red focus-visible:ring-offset-2 focus-visible:ring-offset-background',
         variantClasses[variant],
         sizeClasses[size],
         fullWidth ? 'w-full' : '',
         className,
-      ].join(' ')}
+      ]
+        .filter(Boolean)
+        .join(' ')}
       disabled={disabled || loading}
       {...props}
     >

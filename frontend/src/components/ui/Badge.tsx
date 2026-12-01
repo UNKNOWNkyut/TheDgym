@@ -10,21 +10,27 @@ interface BadgeProps {
 }
 
 const variantClasses: Record<BadgeVariant, string> = {
-  default: 'bg-white/10 text-white/70 border border-white/10',
-  success: 'bg-success/15 text-success border border-success/20',
-  warning: 'bg-warning/15 text-warning border border-warning/20',
-  danger:  'bg-danger/15 text-danger border border-danger/20',
-  info:    'bg-info/15 text-info border border-info/20',
-  red:     'bg-red/15 text-red border border-red/20',
+  default: 'bg-transparent border-0 text-zinc-700 dark:text-neutral-200',
+  primary: 'bg-transparent border-0 text-red-700 dark:text-red-300',
+  accent: 'bg-transparent border-0 text-zinc-900 dark:text-white',
+  secondary: 'bg-transparent border-0 text-red-700 dark:text-red-200',
+  success: 'bg-transparent border-0 text-emerald-700 dark:text-emerald-300',
+  warning: 'bg-transparent border-0 text-amber-700 dark:text-amber-300',
+  danger: 'bg-transparent border-0 text-red-700 dark:text-red-300',
+  info: 'bg-transparent border-0 text-blue-700 dark:text-blue-300',
+  red: 'bg-transparent border-0 text-red-700 dark:text-red-300',
 }
 
 const dotColors: Record<BadgeVariant, string> = {
-  default: 'bg-white/40',
-  success: 'bg-success',
-  warning: 'bg-warning',
-  danger:  'bg-danger',
-  info:    'bg-info',
-  red:     'bg-red',
+  default: 'bg-zinc-500 dark:bg-neutral-400',
+  primary: 'bg-red-600 dark:bg-primary-400',
+  accent: 'bg-zinc-900 dark:bg-white',
+  secondary: 'bg-red-600 dark:bg-red-300',
+  success: 'bg-emerald-600 dark:bg-emerald-300',
+  warning: 'bg-amber-600 dark:bg-amber-300',
+  danger: 'bg-red-600 dark:bg-red-300',
+  info: 'bg-blue-600 dark:bg-blue-300',
+  red: 'bg-red-600 dark:bg-primary-400',
 }
 
 export function Badge({
@@ -37,11 +43,13 @@ export function Badge({
   return (
     <span
       className={[
-        'inline-flex items-center gap-1.5 rounded-full font-medium',
-        size === 'sm' ? 'text-xs px-2.5 py-0.5' : 'text-sm px-3 py-1',
+        'inline-flex items-center gap-1.5 rounded-none bg-transparent border-0 px-0 py-0 font-body font-medium',
+        size === 'sm' ? 'text-xs' : 'text-sm',
         variantClasses[variant],
         className,
-      ].filter(Boolean).join(' ')}
+      ]
+        .filter(Boolean)
+        .join(' ')}
     >
       {dot && (
         <span

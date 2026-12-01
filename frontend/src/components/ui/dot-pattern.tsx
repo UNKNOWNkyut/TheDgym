@@ -7,11 +7,13 @@ export type DotThemeMode = "dark" | "light";
 
 interface DotThemeContextValue {
   theme: DotThemeMode;
+  setTheme: (next: DotThemeMode) => void;
   toggleTheme: () => void;
 }
 
 export const DotThemeContext = createContext<DotThemeContextValue>({
   theme: "dark",
+  setTheme: () => {},
   toggleTheme: () => {},
 });
 

@@ -17,7 +17,7 @@ export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) 
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center p-8">
         <div className="w-10 h-10 border-2 border-red border-t-transparent rounded-full animate-spin mb-4" />
-        <p className="text-sm text-white/40 uppercase tracking-widest font-mono">
+        <p className="text-sm text-neutral-400 uppercase tracking-widest">
           Verifying session...
         </p>
       </div>

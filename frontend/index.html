@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark" data-dot-theme="dark">
 
 <head>
   <meta charset="UTF-8" />
@@ -10,7 +10,25 @@
     content="High End Premium Weightlifting, Powerlifting, and Fitness Gym at 2nd Floor, Carandang St., Brgy. Namuco, Rosario, Batangas."
   />
   <meta name="robots" content="index, follow" />
-  <meta name="theme-color" content="#09090b" />
+  <meta name="theme-color" content="#09080a" />
+  <script>
+    (function () {
+      try {
+        var saved = window.localStorage.getItem('dgym_dot_theme');
+        var theme = saved === 'light' ? 'light' : 'dark';
+        var root = document.documentElement;
+        root.setAttribute('data-dot-theme', theme);
+        root.classList.toggle('dark', theme === 'dark');
+        root.style.colorScheme = theme;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) {
+          meta.setAttribute('content', theme === 'light' ? '#f4f4f6' : '#09080a');
+        }
+      } catch (_e) {
+        // Fallback safely to dark theme when storage is restricted
+      }
+    })();
+  </script>
   <link rel="canonical" href="__SITE_URL__/" />
 
   <!-- Icons & Web Manifest -->
@@ -38,11 +56,12 @@
   />
   <meta name="twitter:image" content="__SITE_URL__/assets/images/dgym_bg.jpg" />
 
-  <!-- Google Fonts: Barlow Condensed (display) + Inter (body) + JetBrains Mono (mono) -->
+  <!-- Preload local display font (Benzin Bold) & Google Fonts (Inter + JetBrains Mono) -->
+  <link rel="preload" href="/assets/fonts/benzin-bold.ttf" as="font" type="font/ttf" crossorigin />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
     rel="stylesheet"
   />
   <!-- Google Identity Services (GIS) for Google Sign-In -->

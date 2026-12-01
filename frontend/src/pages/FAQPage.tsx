@@ -127,7 +127,7 @@ function FAQItem({
             'shrink-0 transition-transform duration-300',
             open
               ? 'rotate-180 text-red'
-              : 'text-zinc-400 dark:text-white/40 group-hover:text-zinc-700 dark:group-hover:text-white/70',
+              : 'text-zinc-400 dark:text-neutral-400 group-hover:text-zinc-700 dark:group-hover:text-white/70',
           ].join(' ')}
           aria-hidden="true"
         >
@@ -186,9 +186,6 @@ export function FAQPage() {
       {/* Hero */}
       <div ref={heroRef} className="border-b border-zinc-200 dark:border-white/8 section-padding">
         <div className="container-dgym">
-          <p className="hero-item text-xs font-semibold uppercase tracking-widest text-zinc-500 dark:text-zinc-400 mb-4">
-            FAQ • Rosario, Batangas
-          </p>
           <h1 className="hero-item font-display text-5xl md:text-7xl font-black uppercase tracking-tight text-zinc-950 dark:text-white mb-4 max-w-2xl">
             Common Questions
           </h1>
@@ -201,7 +198,7 @@ export function FAQPage() {
       {/* FAQ list */}
       <div className="container-dgym py-16 md:py-20">
         <div className="max-w-3xl flex items-center justify-between gap-4 pb-4 border-b border-zinc-200 dark:border-white/8 mb-2">
-          <span className="text-xs font-mono uppercase tracking-widest text-zinc-500 dark:text-zinc-400">
+          <span className="text-xs uppercase tracking-widest text-zinc-500 dark:text-zinc-400">
             {FAQS.length} Questions
           </span>
           <button

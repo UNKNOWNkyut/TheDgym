@@ -6,6 +6,7 @@ import { useGSAP } from '@gsap/react'
 import { SEO } from '@/components/ui/SEO'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
+import { GlowGlassCard } from '@/components/ui/GlowGlassCard'
 import { useAuth } from '@/context/AuthContext'
 import { api } from '@/services/api'
 import { CLASS_TYPE_LABELS, OFFICIAL_GROUP_CLASSES } from '@/constants/coaches'
@@ -56,6 +57,7 @@ export function ClassesPage() {
     listRef.current.querySelectorAll('.class-card').forEach((el) => {
       gsap.fromTo(el, { opacity: 0, y: 28 }, {
         opacity: 1, y: 0, duration: 0.55, ease: 'power3.out',
+        clearProps: 'transform,opacity',
         scrollTrigger: { trigger: el, start: 'top 90%', once: true },
       })
     })
@@ -73,9 +75,6 @@ export function ClassesPage() {
       {/* Hero */}
       <div ref={heroRef} className="border-b border-zinc-200 dark:border-white/8 section-padding">
         <div className="container-dgym">
-          <p className="hero-item text-xs font-semibold uppercase tracking-widest text-zinc-500 dark:text-zinc-400 mb-4">
-            Group Training • Rosario, Batangas
-          </p>
           <h1 className="hero-item font-display text-5xl md:text-7xl font-black uppercase tracking-tight text-zinc-950 dark:text-white mb-4 max-w-2xl">
             Classes Built<br />Around Results
           </h1>
@@ -89,16 +88,14 @@ export function ClassesPage() {
       <div ref={listRef} className="container-dgym section-padding">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-16">
           {OFFICIAL_GROUP_CLASSES.map((cls) => (
-            <div
+            <GlowGlassCard
               key={cls.name}
-              className="class-card group p-7 rounded-2xl border border-white/10 bg-surface hover:border-white/20 transition-all duration-200 flex flex-col justify-between"
+              className="class-card group rounded-2xl"
+              innerClassName="p-7 flex flex-col justify-between"
             >
               <div>
                 <div className="flex items-start justify-between gap-4 mb-4">
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-widest text-white/40 mb-1">
-                      {cls.category}
-                    </p>
                     <h2 className="font-display text-3xl font-bold uppercase tracking-wide text-white">
                       {cls.name}
                     </h2>
@@ -113,25 +110,25 @@ export function ClassesPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm border-t border-white/10 pt-4">
                 <div>
-                  <span className="block text-white/40 uppercase text-[11px] tracking-widest mb-0.5">
+                  <span className="block text-neutral-400 uppercase text-[11px] tracking-widest mb-0.5">
                     Instructor
                   </span>
                   <span className="text-white font-medium">{cls.coachName}</span>
                 </div>
                 <div>
-                  <span className="block text-white/40 uppercase text-[11px] tracking-widest mb-0.5">
+                  <span className="block text-neutral-400 uppercase text-[11px] tracking-widest mb-0.5">
                     Time
                   </span>
                   <span className="text-white font-medium">{cls.scheduleTime}</span>
                 </div>
                 <div>
-                  <span className="block text-white/40 uppercase text-[11px] tracking-widest mb-0.5">
+                  <span className="block text-neutral-400 uppercase text-[11px] tracking-widest mb-0.5">
                     Level
                   </span>
                   <span className="text-white/80">{cls.level}</span>
                 </div>
               </div>
-            </div>
+            </GlowGlassCard>
           ))}
         </div>
 
@@ -139,9 +136,6 @@ export function ClassesPage() {
         {visibleSessions.length > 0 && (
           <div className="mb-16">
             <div className="mb-6">
-              <p className="text-xs font-semibold uppercase tracking-widest text-zinc-500 dark:text-zinc-400 mb-2">
-                Live Portal Schedule
-              </p>
               <h2 className="font-display text-2xl md:text-3xl font-bold uppercase tracking-tight text-zinc-950 dark:text-white">
                 Upcoming Scheduled Sessions
               </h2>
@@ -163,7 +157,7 @@ export function ClassesPage() {
                       )}
                     </div>
                     <h3 className="text-base font-semibold text-white">{session.name}</h3>
-                    <p className="text-xs text-white/40 font-mono mt-0.5">
+                    <p className="text-xs text-neutral-400 mt-0.5">
                       {new Date(session.scheduled_at).toLocaleString('en-PH', {
                         timeZone: 'Asia/Manila',
                         weekday: 'short',
@@ -177,7 +171,7 @@ export function ClassesPage() {
                     </p>
                   </div>
                   <div className="text-right shrink-0">
-                    <p className="text-xs font-mono text-white/70">
+                    <p className="text-xs text-white/70">
                       {session.enrolled_count}/{session.max_capacity} slots
                     </p>
                     <p className="text-[11px] text-green-400">Free w/ Plan</p>
@@ -191,7 +185,6 @@ export function ClassesPage() {
         {/* Real community photos */}
         <div className="mb-16">
           <div className="mb-6">
-            <p className="text-xs font-semibold uppercase tracking-widest text-zinc-500 dark:text-zinc-400 mb-2">Class Atmosphere</p>
             <h2 className="font-display text-2xl md:text-3xl font-bold uppercase tracking-tight text-zinc-950 dark:text-white">Community in Action</h2>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -227,9 +220,6 @@ export function ClassesPage() {
 
         {/* CTA */}
         <div className="mt-8 text-center">
-          <p className="text-sm text-zinc-500 dark:text-zinc-400 mb-4">
-            Unlimited free (₱0) access to all 6:00 PM group classes is included with every active membership.
-          </p>
           <Link to="/membership">
             <Button size="lg">See Membership Plans</Button>
           </Link>

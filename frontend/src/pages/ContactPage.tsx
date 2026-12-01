@@ -45,7 +45,7 @@ function formatInquiryClipboardText(form: ContactFormValues): string {
 
 function getContactInputClasses(hasError: boolean): string {
   return [
-    '!bg-white !text-zinc-900 placeholder:!text-zinc-400 dark:!bg-surface-2 dark:!text-white dark:placeholder:!text-white/30',
+    '!bg-white !text-zinc-900 placeholder:!text-zinc-400 dark:!bg-surface-2 dark:!text-white dark:placeholder:!text-neutral-400',
     hasError
       ? ''
       : '!border-zinc-300 focus:!border-zinc-500 dark:!border-white/10 dark:focus:!border-white/30',
@@ -114,9 +114,6 @@ export function ContactPage() {
       {/* Hero */}
       <div ref={heroRef} className="border-b border-zinc-200 dark:border-white/8 section-padding">
         <div className="container-dgym">
-          <p className="hero-item text-xs font-semibold uppercase tracking-widest text-zinc-500 dark:text-zinc-400 mb-4">
-            Get in touch • Rosario, Batangas
-          </p>
           <h1 className="hero-item font-display text-5xl md:text-7xl font-black uppercase tracking-tight text-zinc-950 dark:text-white mb-4 max-w-2xl">
             Contact Us
           </h1>
@@ -399,7 +396,7 @@ export function ContactPage() {
                     aria-invalid={errors.message ? true : undefined}
                     className={[
                       'w-full bg-white text-zinc-900 placeholder:text-zinc-400',
-                      'dark:bg-surface-2 dark:text-white dark:placeholder:text-white/30',
+                      'dark:bg-surface-2 dark:text-white dark:placeholder:text-neutral-400',
                       'text-sm border rounded-lg px-4 py-3 resize-none',
                       'focus:outline-none transition-all duration-150',
                       errors.message

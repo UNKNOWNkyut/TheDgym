@@ -24,7 +24,7 @@ import {
   hasSessionHint,
   onAuthExpired,
 } from '@/services/api'
-import { QuarterRing } from '@/components/ui/quarter-ring'
+import { CinemaCountOverlay } from '@/components/ui/CinemaCountOverlay'
 
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
@@ -127,7 +127,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setIsLoading(true)
       setError(null)
       try {
-        return await action()
+        const res = await action()
+        if (!res.requires_face_verification && res.authenticated_user) {
+          setUser(res.authenticated_user)
+        }
+        return res
       } catch (err) {
         const message = err instanceof Error ? err.message : fallbackMessage
         setError(message)
@@ -228,26 +232,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }}
     >
       {children}
-      {isLoggingOut && (
-        <div
-          className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-black/90 backdrop-blur-md text-white transition-opacity duration-300 animate-fade-in"
-          role="status"
-          aria-live="polite"
-        >
-          <img
-            src="/assets/logos/thedgym.png"
-            alt="The DGym"
-            className="mb-6 h-20 w-auto object-contain drop-shadow-[0_4px_16px_rgba(229,32,26,0.25)]"
-          />
-          <QuarterRing className="size-10 text-red" />
-          <p className="mt-4 font-mono text-xs font-bold tracking-widest uppercase text-white/80">
-            SIGNING OUT...
-          </p>
-          <p className="text-[11px] text-white/40 mt-1 font-mono">
-            Securing your athlete session
-          </p>
-        </div>
-      )}
+      <CinemaCountOverlay visible={isLoggingOut} durationMs={720} label="Signing out" />
     </AuthContext.Provider>
   )
 }

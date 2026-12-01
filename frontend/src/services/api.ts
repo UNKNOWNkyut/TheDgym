@@ -19,6 +19,7 @@ import type {
   ClassSessionCreate,
   ClientProgressReport,
   CreateCheckoutPayload,
+  CreatePTCheckoutPayload,
   Expense,
   ExpenseCategory,
   ExpenseCategoryCreate,
@@ -27,6 +28,8 @@ import type {
   FaceEnrollPayload,
   FaceVerifyPayload,
   FinanceSummary,
+  FinanceTrendPoint,
+  ForgotPasswordResponse,
   KeycardStatus,
   KeycardTapLog,
   LoginChallengeResponse,
@@ -42,6 +45,7 @@ import type {
   OcrScanResponse,
   PaginatedResponse,
   PairingSessionStatus,
+  PaymentRecord,
   PaymentVerifyResponse,
   ProgressEntry,
   ProgressEntryCreatePayload,
@@ -51,9 +55,14 @@ import type {
   RegisterCredentials,
   RegistrationIdentityVerifyPayload,
   RegistrationIdentityVerifyResponse,
+  ReportFormat,
+  ReportType,
+  ResetPasswordPayload,
+  ResetPasswordResponse,
   RetentionStrategy,
   TapVerificationResult,
   TokenResponse,
+  TrainerIncomeSummary,
   TrainerProfile,
   TrainingPlanRecord,
   TrainingPlanUpsertPayload,
@@ -78,6 +87,8 @@ const CREDENTIAL_AUTH_ENDPOINTS = new Set([
   '/api/auth/logout',
   '/api/auth/face/verify',
   '/api/auth/face/enroll',
+  '/api/auth/forgot-password',
+  '/api/auth/reset-password',
 ])
 
 type RequestOptions = RequestInit & {
@@ -247,17 +258,25 @@ export const api = {
   // Authentication
 
   async login(credentials: LoginCredentials): Promise<LoginChallengeResponse> {
-    return request<LoginChallengeResponse>('/api/auth/login', {
+    const data = await request<LoginChallengeResponse>('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify(credentials),
     })
+    if (!data.requires_face_verification) {
+      setSessionHint()
+    }
+    return data
   },
 
   async loginWithGoogle(credential: string): Promise<LoginChallengeResponse> {
-    return request<LoginChallengeResponse>('/api/auth/google', {
+    const data = await request<LoginChallengeResponse>('/api/auth/google', {
       method: 'POST',
       body: JSON.stringify({ credential }),
     })
+    if (!data.requires_face_verification) {
+      setSessionHint()
+    }
+    return data
   },
 
   async getBiometricProviders(): Promise<BiometricProvidersStatus> {
@@ -327,6 +346,20 @@ export const api = {
     return request<User>('/api/auth/me')
   },
 
+  async forgotPassword(email: string): Promise<ForgotPasswordResponse> {
+    return request<ForgotPasswordResponse>('/api/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    })
+  },
+
+  async resetPassword(payload: ResetPasswordPayload): Promise<ResetPasswordResponse> {
+    return request<ResetPasswordResponse>('/api/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
   async getUsers(): Promise<User[]> {
     return request<User[]>('/api/users')
   },
@@ -348,6 +381,8 @@ export const api = {
     action?: string
     outcome?: string
     actor_role?: string
+    start_date?: string
+    end_date?: string
     skip?: number
     limit?: number
   }): Promise<PaginatedResponse<AuditLogEntry>> {
@@ -438,6 +473,8 @@ export const api = {
   async getMembersPage(params?: {
     search?: string
     status?: string
+    start_date?: string
+    end_date?: string
     skip?: number
     limit?: number
   }): Promise<PaginatedResponse<Member>> {
@@ -446,8 +483,14 @@ export const api = {
     )
   },
 
-  async getMemberStats(): Promise<MemberStats> {
-    return request<MemberStats>('/api/members/stats')
+  async getMemberStats(params?: {
+    start_date?: string
+    end_date?: string
+    year?: number
+    month?: number
+    all_time?: boolean
+  }): Promise<MemberStats> {
+    return request<MemberStats>(`/api/members/stats${buildQuery(params)}`)
   },
 
   async getMember(id: number): Promise<Member> {
@@ -534,6 +577,8 @@ export const api = {
 
   async getVisitsPage(params?: {
     member_id?: number
+    start_date?: string
+    end_date?: string
     date_from?: string
     date_to?: string
     skip?: number
@@ -663,6 +708,17 @@ export const api = {
     })
   },
 
+  async getTrainerIncome(params?: {
+    trainer_id?: number
+    start_date?: string
+    end_date?: string
+    year?: number
+    month?: number
+    all_time?: boolean
+  }): Promise<TrainerIncomeSummary> {
+    return request<TrainerIncomeSummary>(`/api/pt-sessions/trainer-income${buildQuery(params)}`)
+  },
+
   // Finance: Categories
 
   async getExpenseCategories(includeInactive = false): Promise<ExpenseCategory[]> {
@@ -689,11 +745,29 @@ export const api = {
     category_id?: number
     year?: number
     month?: number
+    start_date?: string
+    end_date?: string
     include_archived?: boolean
     skip?: number
     limit?: number
   }): Promise<Expense[]> {
     return request<Expense[]>(`/api/finance/expenses${buildQuery(params)}`)
+  },
+
+  async getExpensesPage(params?: {
+    search?: string
+    category_id?: number
+    year?: number
+    month?: number
+    start_date?: string
+    end_date?: string
+    include_archived?: boolean
+    skip?: number
+    limit?: number
+  }): Promise<PaginatedResponse<Expense>> {
+    return request<PaginatedResponse<Expense>>(
+      `/api/finance/expenses${buildQuery({ ...params, paginated: true })}`,
+    )
   },
 
   async createExpense(data: ExpenseCreate): Promise<Expense> {
@@ -716,8 +790,46 @@ export const api = {
 
   // Finance Summary
 
-  async getFinanceSummary(year: number, month?: number): Promise<FinanceSummary> {
-    return request<FinanceSummary>(`/api/finance/summary${buildQuery({ year, month })}`)
+  async getFinanceSummary(
+    yearOrParams?:
+      | number
+      | {
+          year?: number
+          month?: number
+          start_date?: string
+          end_date?: string
+        },
+    month?: number,
+  ): Promise<FinanceSummary> {
+    const query =
+      typeof yearOrParams === 'number'
+        ? { year: yearOrParams, month }
+        : yearOrParams
+    return request<FinanceSummary>(`/api/finance/summary${buildQuery(query)}`)
+  },
+
+  async getFinancePaymentsPage(params?: {
+    search?: string
+    start_date?: string
+    end_date?: string
+    year?: number
+    month?: number
+    skip?: number
+    limit?: number
+  }): Promise<PaginatedResponse<PaymentRecord>> {
+    return request<PaginatedResponse<PaymentRecord>>(
+      `/api/finance/payments${buildQuery({ ...params, paginated: true })}`,
+    )
+  },
+
+  async getFinanceTrend(params?: {
+    start_date?: string
+    end_date?: string
+    year?: number
+    month?: number
+    all_time?: boolean
+  }): Promise<FinanceTrendPoint[]> {
+    return request<FinanceTrendPoint[]>(`/api/finance/trend${buildQuery(params)}`)
   },
 
   async getAnnualFinanceSummary(year: number): Promise<{
@@ -732,8 +844,14 @@ export const api = {
 
   // Analytics & Churn Prediction (Phase 6)
 
-  async getAnalyticsOverview(): Promise<AnalyticsOverview> {
-    return request<AnalyticsOverview>('/api/analytics/overview')
+  async getAnalyticsOverview(params?: {
+    start_date?: string
+    end_date?: string
+    year?: number
+    month?: number
+    all_time?: boolean
+  }): Promise<AnalyticsOverview> {
+    return request<AnalyticsOverview>(`/api/analytics/overview${buildQuery(params)}`)
   },
 
   async getChurnOverview(): Promise<ChurnOverview> {
@@ -979,6 +1097,15 @@ export const api = {
     })
   },
 
+  async createPTPaymentCheckout(
+    data: CreatePTCheckoutPayload,
+  ): Promise<CheckoutSessionResponse> {
+    return request<CheckoutSessionResponse>('/api/payments/create-pt-checkout', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    })
+  },
+
   async verifyPayment(invoiceId: string): Promise<PaymentVerifyResponse> {
     return request<PaymentVerifyResponse>(`/api/payments/verify/${encodeURIComponent(invoiceId)}`)
   },
@@ -990,5 +1117,96 @@ export const api = {
     supported_channels: string[]
   }> {
     return request('/api/payments/status')
+  },
+
+  async downloadReport(params: {
+    report_type: ReportType
+    format: ReportFormat
+    start_date?: string
+    end_date?: string
+    year?: number
+    month?: number
+    all_time?: boolean
+  }): Promise<{ filename: string }> {
+    const query = buildQuery(params)
+    const endpoint = `/api/reports/export${query}`
+    const controller = new AbortController()
+    let didTimeout = false
+    const timerId = globalThis.setTimeout(() => {
+      didTimeout = true
+      controller.abort()
+    }, LONG_TASK_TIMEOUT_MS)
+
+    let response: Response
+    try {
+      response = await fetch(resolveApiUrl(endpoint), {
+        method: 'GET',
+        credentials: 'include',
+        headers: {
+          'X-Requested-With': 'XMLHttpRequest',
+        },
+        signal: controller.signal,
+      })
+    } catch (err: unknown) {
+      if (didTimeout) {
+        throw new ApiError('Report export timed out. Please narrow the date range.', 408)
+      }
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        throw err
+      }
+      throw new ApiError(
+        'Unable to connect to the server. Please ensure the backend is running.',
+        0,
+      )
+    } finally {
+      globalThis.clearTimeout(timerId)
+    }
+
+    if (!response.ok) {
+      if (response.status === 401) {
+        clearSessionHint()
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent(AUTH_EXPIRED_EVENT))
+        }
+      }
+      let data: unknown = null
+      try {
+        data = await response.json()
+      } catch {
+        data = null
+      }
+      let message =
+        response.status === 401
+          ? 'Your session has expired. Please sign in again.'
+          : 'Failed to export report.'
+      const detail =
+        data && typeof data === 'object' && 'detail' in data
+          ? (data as { detail?: unknown }).detail
+          : undefined
+      if (typeof detail === 'string') {
+        message = detail
+      }
+      throw new ApiError(message, response.status)
+    }
+
+    const disposition = response.headers.get('Content-Disposition') ?? ''
+    const match = /filename="?([^";]+)"?/i.exec(disposition)
+    const fallbackName = `thedgym_${params.report_type}.${params.format}`
+    const filename = match?.[1]?.trim() || fallbackName
+
+    const blob = await response.blob()
+    const objectUrl = URL.createObjectURL(blob)
+    try {
+      const anchor = document.createElement('a')
+      anchor.href = objectUrl
+      anchor.download = filename
+      document.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+    } finally {
+      globalThis.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000)
+    }
+
+    return { filename }
   },
 }

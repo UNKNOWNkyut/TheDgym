@@ -37,9 +37,6 @@ export function NotFoundPage() {
         ref={containerRef}
         className="flex flex-col items-center justify-center flex-1 text-center section-padding px-4"
       >
-        <p className="not-found-animate text-xs font-mono font-semibold uppercase tracking-widest text-zinc-500 dark:text-white/50 mb-4">
-          Error 404
-        </p>
         <h1 className="not-found-animate font-display text-7xl md:text-9xl font-black uppercase tracking-tight text-zinc-950 dark:text-white leading-none mb-4">
           Lost?
         </h1>

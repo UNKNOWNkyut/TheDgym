@@ -8,7 +8,7 @@ export function Skeleton({ className = '', rounded = 'md' }: SkeletonProps) {
   const roundedClass = {
     sm: 'rounded',
     md: 'rounded-lg',
-    lg: 'rounded-xl',
+    lg: 'rounded-2xl',
     full: 'rounded-full',
   }[rounded]
 

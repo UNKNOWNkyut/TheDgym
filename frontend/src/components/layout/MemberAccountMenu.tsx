@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { Badge } from '@/components/ui/Badge'
+import { ThemeToggleButton } from '@/components/ui/ThemeToggleButton'
 import { api } from '@/services/api'
 import { getInitials } from '@/utils/formatters'
 import type { AccountProfile } from '@/types/account'
@@ -90,12 +90,12 @@ export function MemberAccountMenu({ user, onLogout }: MemberAccountMenuProps) {
   const pictureUrl = profile?.profile_picture_url ?? null
 
   return (
-    <div ref={menuRef} className="relative p-4 border-t border-white/8 bg-surface-2/40">
+    <div ref={menuRef} className="relative p-4 border-t border-white/10 bg-surface/80 font-body">
       {/* SETTINGS DROPDOWN */}
       {open && (
-        <div className="absolute bottom-[calc(100%-8px)] left-4 right-4 z-20 overflow-hidden rounded-xl border border-white/10 bg-surface shadow-2xl shadow-black/50">
-          <div className="border-b border-white/8 px-3 py-2.5">
-            <p className="text-[10px] uppercase tracking-widest text-white/30 font-mono">
+        <div className="absolute bottom-[calc(100%-8px)] left-4 right-4 z-20 overflow-hidden rounded-xl border border-white/15 bg-surface shadow-2xl shadow-black/60">
+          <div className="border-b border-white/10 px-3 py-2.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">
               Member Menu
             </p>
           </div>
@@ -104,11 +104,11 @@ export function MemberAccountMenu({ user, onLogout }: MemberAccountMenuProps) {
           <Link
             to="/settings"
             onClick={() => setOpen(false)}
-            className="flex items-center gap-3 px-3 py-3 text-sm text-white/65 transition hover:bg-white/5 hover:text-white"
+            className="flex items-center gap-3 px-3 py-3 text-sm text-neutral-200 transition hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red"
           >
-            <CogIcon className="h-4 w-4 text-white/40" />
+            <CogIcon className="h-4 w-4 text-neutral-400" />
             <span className="flex-1">Account Settings</span>
-            <span className="text-white/25">→</span>
+            <span className="text-neutral-400">→</span>
           </Link>
 
           {/* SIGN OUT */}
@@ -118,7 +118,7 @@ export function MemberAccountMenu({ user, onLogout }: MemberAccountMenuProps) {
               setOpen(false)
               await onLogout()
             }}
-            className="flex w-full items-center gap-3 border-t border-white/8 px-3 py-3 text-left text-sm text-white/60 transition hover:bg-danger/10 hover:text-danger"
+            className="flex w-full items-center gap-3 border-t border-white/10 px-3 py-3 text-left text-sm text-neutral-200 transition hover:bg-danger/15 hover:text-red-300 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red"
           >
             <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path
@@ -136,7 +136,7 @@ export function MemberAccountMenu({ user, onLogout }: MemberAccountMenuProps) {
       {/* MEMBER DISPLAY */}
       <div className="flex items-center gap-3">
         {/* AVATAR */}
-        <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full border border-white/10 bg-red text-white shadow-sm">
+        <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full border border-white/12 bg-red text-white shadow-sm">
           {pictureUrl ? (
             <img
               src={pictureUrl}
@@ -150,12 +150,14 @@ export function MemberAccountMenu({ user, onLogout }: MemberAccountMenuProps) {
           )}
         </div>
 
-        {/* NAME + SETTINGS */}
+        {/* NAME + THEME TOGGLE + SETTINGS */}
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <p className="min-w-0 flex-1 truncate text-sm font-semibold leading-tight text-white">
               {displayName}
             </p>
+
+            <ThemeToggleButton />
 
             {/* GEAR ICON */}
             <button
@@ -163,10 +165,10 @@ export function MemberAccountMenu({ user, onLogout }: MemberAccountMenuProps) {
               aria-label="Open member settings menu"
               aria-expanded={open}
               onClick={() => setOpen((current) => !current)}
-              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition ${
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
                 open
-                  ? 'border-red/30 bg-red/10 text-red'
-                  : 'border-white/8 text-white/35 hover:border-white/15 hover:bg-white/5 hover:text-white'
+                  ? 'border-red/40 bg-red/15 text-red-300'
+                  : 'border-white/12 text-neutral-300 hover:border-white/25 hover:bg-white/[0.06] hover:text-white'
               }`}
             >
               <CogIcon className="h-4 w-4" />
@@ -174,7 +176,9 @@ export function MemberAccountMenu({ user, onLogout }: MemberAccountMenuProps) {
           </div>
 
           <div className="mt-1">
-            <Badge variant={user.role === 'member' ? 'success' : 'warning'}>{user.role}</Badge>
+            <span className="text-xs font-medium text-zinc-900 dark:text-white bg-transparent border-0">
+              {user.role}
+            </span>
           </div>
         </div>
       </div>

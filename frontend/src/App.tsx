@@ -1,13 +1,14 @@
-import { Component, lazy, Suspense, useEffect, useState, type ErrorInfo, type ReactNode } from 'react'
+import { Component, lazy, Suspense, type ErrorInfo, type ReactNode } from 'react'
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom'
 
 import { AuthProvider } from '@/context/AuthContext'
+import { ThemeProvider } from '@/context/ThemeContext'
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute'
 import { RootLayout } from '@/components/layout/RootLayout'
 import { ManagementLayout } from '@/components/layout/ManagementLayout'
+import { CinemaIntroLoader } from '@/components/ui/CinemaIntroLoader'
 import { CookieBanner } from '@/components/ui/CookieBanner'
 import { Skeleton } from '@/components/ui/Skeleton'
-import { QuarterRing } from '@/components/ui/quarter-ring'
 import { HomePage } from '@/pages/HomePage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 
@@ -22,6 +23,12 @@ const PrivacyPolicyPage = lazy(() => import('@/pages/PrivacyPolicyPage').then((m
 const TermsOfUsePage = lazy(() => import('@/pages/TermsOfUsePage').then((m) => ({ default: m.TermsOfUsePage })))
 const LoginPage = lazy(() => import('@/pages/LoginPage').then((m) => ({ default: m.LoginPage })))
 const RegisterPage = lazy(() => import('@/pages/RegisterPage').then((m) => ({ default: m.RegisterPage })))
+const ForgotPasswordPage = lazy(() =>
+  import('@/pages/ForgotPasswordPage').then((m) => ({ default: m.ForgotPasswordPage })),
+)
+const ResetPasswordPage = lazy(() =>
+  import('@/pages/ResetPasswordPage').then((m) => ({ default: m.ResetPasswordPage })),
+)
 const PaymentPage = lazy(() => import('@/pages/PaymentPage').then((m) => ({ default: m.PaymentPage })))
 
 // Portal & Management Pages
@@ -50,55 +57,6 @@ function PageFallback() {
       <Skeleton className="h-8 w-1/3" />
       <Skeleton className="h-4 w-1/2" />
       <Skeleton className="h-4 w-2/5" />
-    </div>
-  )
-}
-
-function IntroLoader() {
-  const [visible, setVisible] = useState(() => {
-    try {
-      return !sessionStorage.getItem('dgym_intro_shown')
-    } catch {
-      return true
-    }
-  })
-  const [fading, setFading] = useState(false)
-
-  useEffect(() => {
-    if (!visible) return
-
-    try {
-      sessionStorage.setItem('dgym_intro_shown', 'true')
-    } catch {
-      // Ignore sessionStorage restrictions in private browsing
-    }
-
-    const fadeTimer = window.setTimeout(() => setFading(true), 1200)
-    const removeTimer = window.setTimeout(() => setVisible(false), 1600)
-
-    return () => {
-      window.clearTimeout(fadeTimer)
-      window.clearTimeout(removeTimer)
-    }
-  }, [visible])
-
-  if (!visible) return null
-
-  return (
-    <div
-      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center bg-black text-white transition-opacity duration-500 ${
-        fading ? 'opacity-0 pointer-events-none' : 'opacity-100'
-      }`}
-      role="status"
-      aria-label="Loading DGym"
-    >
-      <img
-        src="/assets/logos/thedgym.png"
-        alt="The DGym"
-        className="mb-8 h-32 w-auto object-contain"
-      />
-      <QuarterRing className="size-12 text-red-600" />
-      <p className="mt-5 text-sm tracking-widest text-gray-400">LOADING...</p>
     </div>
   )
 }
@@ -158,10 +116,10 @@ class AppErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState>
       return (
         <div
           role="alert"
-          className="min-h-screen bg-[#070709] text-white flex items-center justify-center px-4 py-16"
+          className="min-h-screen bg-background text-white flex items-center justify-center px-4 py-16"
         >
-          <div className="max-w-md w-full rounded-2xl border border-white/10 bg-[#0d0d11] p-8 text-center space-y-5">
-            <p className="text-xs font-mono uppercase tracking-widest text-red-400">
+          <div className="max-w-md w-full rounded-2xl border border-white/10 bg-surface p-8 text-center space-y-5">
+            <p className="text-xs uppercase tracking-widest text-red-400">
               {this.state.isChunkError ? 'App Update Available' : 'Unexpected Error'}
             </p>
             <h1 className="text-2xl font-bold tracking-tight text-white">
@@ -176,14 +134,14 @@ class AppErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState>
               <button
                 type="button"
                 onClick={this.handleReload}
-                className="px-4 py-2.5 rounded-xl bg-red hover:bg-red-hover text-white text-xs font-mono font-bold uppercase tracking-wider transition-colors cursor-pointer"
+                className="px-4 py-2.5 rounded-xl bg-red hover:bg-red-hover text-white text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer"
               >
                 Reload Page
               </button>
               <button
                 type="button"
                 onClick={this.handleGoHome}
-                className="px-4 py-2.5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 text-white text-xs font-mono font-bold uppercase tracking-wider transition-colors cursor-pointer"
+                className="px-4 py-2.5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 text-white text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer"
               >
                 Go Home
               </button>
@@ -204,11 +162,12 @@ function RoutedErrorBoundary({ children }: { children: ReactNode }) {
 
 function App() {
   return (
-    <BrowserRouter>
-      <RoutedErrorBoundary>
-        <AuthProvider>
-          <Suspense fallback={<PageFallback />}>
-          <Routes>
+    <ThemeProvider>
+      <BrowserRouter>
+        <RoutedErrorBoundary>
+          <AuthProvider>
+            <Suspense fallback={<PageFallback />}>
+            <Routes>
             {/* STANDALONE MEMBER SETTINGS
                 No ManagementLayout = no left sidebar */}
             <Route
@@ -233,6 +192,8 @@ function App() {
               <Route path="/terms" element={<TermsOfUsePage />} />
               <Route path="/login" element={<LoginPage />} />
               <Route path="/register" element={<RegisterPage />} />
+              <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+              <Route path="/reset-password" element={<ResetPasswordPage />} />
               <Route path="/payment" element={<PaymentPage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Route>
@@ -384,11 +345,12 @@ function App() {
           </Routes>
           </Suspense>
 
-          <IntroLoader />
+          <CinemaIntroLoader />
           <CookieBanner />
-        </AuthProvider>
-      </RoutedErrorBoundary>
-    </BrowserRouter>
+          </AuthProvider>
+        </RoutedErrorBoundary>
+      </BrowserRouter>
+    </ThemeProvider>
   )
 }
 

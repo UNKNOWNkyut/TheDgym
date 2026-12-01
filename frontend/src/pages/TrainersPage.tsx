@@ -5,6 +5,7 @@ import { useGSAP } from '@gsap/react'
 import { SEO } from '@/components/ui/SEO'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
+import { GlowGlassCard } from '@/components/ui/GlowGlassCard'
 import { useAuth } from '@/context/AuthContext'
 import { OFFICIAL_COACHES, OFFICIAL_PT_PACKAGES } from '@/constants/coaches'
 import { GYM_INFO } from '@/constants/gymInfo'
@@ -60,9 +61,6 @@ export function TrainersPage() {
       {/* Hero */}
       <div ref={heroRef} className="border-b border-zinc-200 dark:border-white/8 section-padding">
         <div className="container-dgym">
-          <p className="hero-item text-xs font-semibold uppercase tracking-widest text-zinc-500 dark:text-zinc-400 mb-4">
-            Coaching • Rosario, Batangas
-          </p>
           <h1 className="hero-item font-display text-5xl md:text-7xl font-black uppercase tracking-tight text-zinc-950 dark:text-white mb-4 max-w-2xl">
             Train With<br />Our Coaches
           </h1>
@@ -76,9 +74,6 @@ export function TrainersPage() {
       <div className="container-dgym py-16 md:py-20">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center mb-20">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-zinc-500 dark:text-zinc-400 mb-3">
-              Why personal training
-            </p>
             <h2 className="font-display text-3xl md:text-4xl font-bold uppercase tracking-tight text-zinc-950 dark:text-white mb-6">
               Faster Progress.<br />Fewer Wasted Sessions.
             </h2>
@@ -121,9 +116,6 @@ export function TrainersPage() {
         {/* Official Certified Coaches Roster */}
         <div className="mb-20">
           <div className="mb-8">
-            <p className="text-xs font-semibold uppercase tracking-widest text-zinc-500 dark:text-zinc-400 mb-2">
-              Official Roster
-            </p>
             <h2 className="font-display text-3xl md:text-4xl font-bold uppercase tracking-tight text-zinc-950 dark:text-white">
               Meet Your Certified Coaches
             </h2>
@@ -131,9 +123,10 @@ export function TrainersPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
             {OFFICIAL_COACHES.map((coach) => (
-              <div
+              <GlowGlassCard
                 key={coach.name}
-                className="flex flex-col justify-between rounded-2xl border border-white/10 bg-surface p-6 hover:border-white/20 transition-colors"
+                className="rounded-2xl"
+                innerClassName="flex flex-col justify-between p-6"
               >
                 <div>
                   <p className="text-xs uppercase tracking-widest text-red font-semibold mb-1">
@@ -142,7 +135,7 @@ export function TrainersPage() {
                   <h3 className="font-display text-2xl font-bold uppercase tracking-wide text-white mb-1">
                     {coach.name}
                   </h3>
-                  <p className="text-xs text-white/60 font-mono mb-4">
+                  <p className="text-xs text-white/60 mb-4">
                     Focus: {coach.primaryFocus}
                   </p>
                   <p className="text-sm text-white/70 leading-relaxed mb-5">
@@ -157,7 +150,7 @@ export function TrainersPage() {
                     </Badge>
                   ))}
                 </div>
-              </div>
+              </GlowGlassCard>
             ))}
           </div>
 
@@ -198,9 +191,6 @@ export function TrainersPage() {
         {/* Official Personal Training Packages */}
         <div className="mb-20">
           <div className="mb-8">
-            <p className="text-xs font-semibold uppercase tracking-widest text-zinc-500 dark:text-zinc-400 mb-2">
-              1-on-1 Coaching Rates
-            </p>
             <h2 className="font-display text-3xl md:text-4xl font-bold uppercase tracking-tight text-zinc-950 dark:text-white">
               Personal Training Packages
             </h2>
@@ -208,16 +198,17 @@ export function TrainersPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {OFFICIAL_PT_PACKAGES.map((pkg) => (
-              <div
+              <GlowGlassCard
                 key={pkg.id}
-                className="flex flex-col justify-between rounded-2xl border border-white/10 bg-surface p-7 hover:border-white/20 transition-colors"
+                className="rounded-2xl"
+                innerClassName="flex flex-col justify-between p-7"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-3">
                     <Badge variant="red" size="sm">
                       {pkg.sessionsCount} Sessions
                     </Badge>
-                    <span className="text-xs text-white/60 font-mono">
+                    <span className="text-xs text-white/60">
                       {pkg.durationLabel}
                     </span>
                   </div>
@@ -226,7 +217,7 @@ export function TrainersPage() {
                     {pkg.name}
                   </h3>
 
-                  <p className="text-3xl font-bold font-mono text-white mb-3">
+                  <p className="text-3xl font-bold text-white mb-3">
                     {pkg.priceFormatted}
                   </p>
 
@@ -250,7 +241,7 @@ export function TrainersPage() {
                     {bookingLabel}
                   </Button>
                 </Link>
-              </div>
+              </GlowGlassCard>
             ))}
           </div>
         </div>

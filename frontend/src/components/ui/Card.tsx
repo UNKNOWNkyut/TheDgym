@@ -6,27 +6,37 @@ interface CardProps extends HTMLAttributes<HTMLDivElement> {
   featured?: boolean
   /** Remove padding for custom layout inside */
   noPadding?: boolean
+  /** Use transparent background for role-based portal surfaces */
+  transparent?: boolean
 }
 
 export function Card({
   children,
   featured = false,
   noPadding = false,
+  transparent = false,
   className = '',
   ...props
 }: CardProps) {
   return (
     <div
       className={[
-        'bg-surface rounded-xl border border-white/8',
-        'shadow-[0_1px_3px_rgba(0,0,0,0.4),0_0_0_1px_rgba(255,255,255,0.05)]',
-        'transition-all duration-200',
+        transparent
+          ? 'bg-transparent rounded-2xl border border-white/[0.08] shadow-none'
+          : 'bg-surface rounded-2xl border border-white/10 shadow-md',
+        'cinema-card-motion',
         featured
-          ? 'hover:border-red/40 hover:shadow-[0_0_32px_rgba(229,32,26,0.15)]'
-          : 'hover:border-white/15',
+          ? transparent
+            ? 'hover:border-red/45'
+            : 'hover:border-red/45 hover:shadow-[0_0_28px_rgba(229,9,19,0.18)]'
+          : transparent
+            ? 'hover:border-white/20'
+            : 'hover:border-white/20 hover:shadow-[0_8px_24px_rgba(0,0,0,0.45)]',
         noPadding ? '' : 'p-6',
         className,
-      ].join(' ')}
+      ]
+        .filter(Boolean)
+        .join(' ')}
       {...props}
     >
       {children}

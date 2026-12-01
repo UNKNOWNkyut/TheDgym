@@ -38,12 +38,12 @@ export interface RegisterCredentials {
   full_name: string
   phone?: string
   plan_slug?: string
-  face_descriptor: number[]
-  liveness_passed: boolean
-  id_type: SupportedIdType
+  face_descriptor?: number[]
+  liveness_passed?: boolean
+  id_type?: SupportedIdType
   id_number?: string
   id_ocr_name?: string
-  id_face_match_score: number
+  id_face_match_score?: number
   id_image_base64?: string
   live_image_base64?: string
 }
@@ -82,6 +82,7 @@ export interface LoginChallengeResponse {
   enrollment_required: boolean
   challenge_token: string
   user: LoginUserPreview
+  authenticated_user?: User | null
 }
 
 export interface FaceVerifyPayload {
@@ -115,6 +116,7 @@ export interface BiometricProvidersStatus {
   face_provider: string
   ocr_api_configured: boolean
   face_api_configured: boolean
+  biometric_verification_enabled?: boolean
 }
 
 export interface AuthContextType {
@@ -242,14 +244,17 @@ export interface MemberStats {
   inactive: number
   suspended: number
   period_year?: number
-  period_month?: number
+  period_month?: number | null
   period_label?: string
+  period_start_date?: string | null
+  period_end_date?: string | null
   new_members_this_month?: number
   renewals_this_month?: number
   renewals_all_time?: number
   upcoming_expirations_7d?: number
   payments_this_month?: number | null
   monthly_income?: string | null
+  pt_revenue?: string | null
   monthly_expenses?: string | null
   profit_loss?: string | null
 }
@@ -296,6 +301,7 @@ export type VisitType = 'walk_in' | 'class' | 'pt_session' | 'open_gym'
 type ClassType = 'tabata' | 'hiit' | 'barbell_club' | 'conditioning' | 'open_gym' | 'powerlifting' | 'strength' | 'other'
 type ClassStatus = 'scheduled' | 'ongoing' | 'completed' | 'cancelled'
 export type PTSessionStatus = 'pending' | 'confirmed' | 'scheduled' | 'rejected' | 'completed' | 'cancelled' | 'no_show'
+export type PTPaymentStatus = 'unpaid' | 'pending' | 'paid' | 'failed'
 
 export interface Visit {
   id: number
@@ -362,6 +368,13 @@ export interface PTSession {
   member_id: number
   member_code: string | null
   member_name: string | null
+  package_id?: string | null
+  package_name?: string | null
+  price_php?: string | number | null
+  payment_status?: PTPaymentStatus
+  payment_reference?: string | null
+  xendit_invoice_id?: string | null
+  xendit_invoice_url?: string | null
   scheduled_at: string
   duration_minutes: number
   status: PTSessionStatus
@@ -375,6 +388,7 @@ export interface PTSession {
 export interface PTSessionCreate {
   member_id: number
   trainer_id?: number
+  package_id?: string
   scheduled_at: string
   duration_minutes?: number
   notes?: string
@@ -383,6 +397,7 @@ export interface PTSessionCreate {
 
 export interface PTSessionBookCreate {
   trainer_id: number
+  package_id?: string
   scheduled_at: string
   duration_minutes?: number
   notes?: string
@@ -395,6 +410,47 @@ export interface TrainerProfile {
   phone: string | null
   specialties: string[]
   bio: string | null
+}
+
+export interface TrainerPackageIncomeItem {
+  package_id: string
+  package_name: string
+  bookings_count: number
+  revenue: string
+}
+
+export interface TrainerIncomeTrendPoint {
+  label: string
+  start_date: string
+  end_date: string
+  income: string
+  count: number
+}
+
+export interface TrainerPTPaymentItem {
+  id: number
+  pt_session_id: number | null
+  member_name: string
+  member_code: string | null
+  package_name: string
+  paid_amount: string
+  payment_method: string
+  payment_reference: string | null
+  paid_at: string
+}
+
+export interface TrainerIncomeSummary {
+  trainer_id: number | null
+  period_label: string
+  start_date: string | null
+  end_date: string | null
+  total_income: string
+  all_time_income: string
+  paid_bookings_count: number
+  pending_unpaid_count: number
+  package_breakdown: TrainerPackageIncomeItem[]
+  trend: TrainerIncomeTrendPoint[]
+  recent_payments: TrainerPTPaymentItem[]
 }
 
 
@@ -457,13 +513,41 @@ interface ExpenseCategoryTotal {
 }
 
 export interface FinanceSummary {
-  year: number
+  year?: number | null
   month: number | null
+  start_date?: string | null
+  end_date?: string | null
+  period_label?: string | null
   membership_revenue: string
+  pt_revenue?: string
+  total_revenue?: string
   total_expenses: string
   profit: string
   expense_count: number
+  payment_count?: number
   expenses_by_category: ExpenseCategoryTotal[]
+}
+
+export interface PaymentRecord {
+  id: number
+  member_id: number | null
+  member_name: string
+  member_code: string | null
+  plan_name: string
+  paid_amount: string
+  payment_method: string
+  payment_reference: string | null
+  status: string
+  paid_at: string
+}
+
+export interface FinanceTrendPoint {
+  label: string
+  start_date: string
+  end_date: string
+  revenue: number | string
+  expenses: number | string
+  net_income: number | string
 }
 
 
@@ -472,6 +556,12 @@ export interface FinanceSummary {
 interface HourlyCheckinStat {
   hour: number
   hour_label: string
+  count: number
+}
+
+export interface DailyVisitStat {
+  date: string
+  label: string
   count: number
 }
 
@@ -487,7 +577,11 @@ export interface AnalyticsOverview {
   active_members_count: number
   average_dwell_minutes: number
   peak_hour: string
+  period_start_date?: string | null
+  period_end_date?: string | null
+  period_label?: string | null
   hourly_distribution: HourlyCheckinStat[]
+  daily_visits?: DailyVisitStat[]
   popular_classes: ClassPopularityStat[]
 }
 
@@ -659,18 +753,35 @@ export interface CreateCheckoutPayload {
   failure_url?: string
 }
 
+export interface CreatePTCheckoutPayload {
+  pt_session_id?: number
+  trainer_id?: number
+  package_id?: string
+  scheduled_at?: string
+  duration_minutes?: number
+  notes?: string
+  success_url?: string
+  failure_url?: string
+}
+
 export interface CheckoutSessionResponse {
   status: string
+  payment_type?: string
   invoice_id: string
   invoice_url: string
   external_id: string
   amount: number
   plan_name: string
   plan_price: number
+  pt_session_id?: number
+  package_id?: string
+  trainer_id?: number
+  trainer_name?: string
 }
 
 export interface PaymentVerifyResponse {
   status: string
+  payment_type?: 'membership' | 'pt_session'
   invoice_id: string
   invoice_status: string
   is_paid: boolean
@@ -678,6 +789,10 @@ export interface PaymentVerifyResponse {
   payment_method?: string
   membership_activated: boolean
   membership_id?: number
+  pt_payment_confirmed?: boolean
+  pt_session_id?: number
+  package_name?: string | null
+  trainer_name?: string | null
 }
 
 export interface PaginatedResponse<T> {
@@ -783,4 +898,29 @@ export interface ClientProgressReport {
   attendance: ProgressAttendanceSummary
   entries: ProgressEntry[]
   recent_coach_notes: string[]
+}
+
+export type ReportType =
+  | 'overview'
+  | 'financial'
+  | 'expenses'
+  | 'payments'
+  | 'visits'
+  | 'members'
+
+export type ReportFormat = 'csv' | 'pdf'
+
+export interface ForgotPasswordResponse {
+  message: string
+  dev_reset_url?: string | null
+}
+
+export interface ResetPasswordPayload {
+  token: string
+  new_password: string
+  confirm_password: string
+}
+
+export interface ResetPasswordResponse {
+  message: string
 }

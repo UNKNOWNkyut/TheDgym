@@ -35,8 +35,8 @@ export function BackToTop() {
       onClick={scrollToTop}
       aria-label="Back to top"
       className={[
-        'fixed bottom-6 right-6 z-30',
-        'w-11 h-11 rounded-full',
+        'fixed bottom-14 md:bottom-16 right-6 z-30',
+        'w-10 h-10 rounded-full',
         'bg-surface border border-white/15',
         'flex items-center justify-center',
         'text-white/70 hover:text-white hover:border-white/30',

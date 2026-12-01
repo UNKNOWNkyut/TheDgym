@@ -157,7 +157,7 @@ export function SearchableSelect({
   return (
     <div className="w-full">
       {label && (
-        <label className="text-xs uppercase tracking-widest text-white/40 block mb-1.5 font-mono">
+        <label className="font-body text-xs font-semibold tracking-wide text-neutral-300 block mb-1.5">
           {label} {required && <span className="text-red">*</span>}
         </label>
       )}
@@ -168,31 +168,31 @@ export function SearchableSelect({
         type="button"
         disabled={disabled || loading}
         onClick={() => setIsOpen(!isOpen)}
-        className={`w-full bg-white/5 border rounded-lg px-3 py-2.5 text-sm text-left flex items-center justify-between gap-2 transition-all ${
+        className={`w-full bg-surface border rounded-lg px-3.5 py-2.5 font-body text-sm text-left flex items-center justify-between gap-2 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
           error
-            ? 'border-red/60 focus:border-red'
+            ? 'border-danger focus:border-danger'
             : isOpen
-            ? 'border-red/50 ring-1 ring-red/30 bg-white/[0.07]'
-            : 'border-white/10 hover:border-white/20'
+            ? 'border-red ring-2 ring-red/25 bg-surface-2'
+            : 'border-white/14 hover:border-white/25'
         } disabled:opacity-50 disabled:cursor-not-allowed`}
       >
         <div className="flex items-center gap-2.5 truncate">
           {loading ? (
-            <span className="text-white/40 text-xs">Loading options…</span>
+            <span className="text-neutral-300 text-xs">Loading options…</span>
           ) : selectedOption ? (
             <>
-              <span className="px-1.5 py-0.5 rounded bg-red/15 border border-red/30 text-red font-mono text-xs font-bold shrink-0">
+              <span className="px-2 py-0.5 rounded bg-red/15 border border-red/35 text-red-300 text-xs font-bold shrink-0">
                 {selectedOption.codeOrId}
               </span>
               <span className="text-white font-medium truncate">{selectedOption.name}</span>
             </>
           ) : (
-            <span className="text-white/30">{placeholder}</span>
+            <span className="text-neutral-400">{placeholder}</span>
           )}
         </div>
 
         <svg
-          className={`w-4 h-4 text-white/40 shrink-0 transition-transform ${
+          className={`w-4 h-4 text-neutral-400 shrink-0 transition-transform ${
             isOpen ? 'rotate-180 text-white' : ''
           }`}
           fill="none"
@@ -203,7 +203,7 @@ export function SearchableSelect({
         </svg>
       </button>
 
-      {error && <p className="text-xs text-red-400 mt-1">{error}</p>}
+      {error && <p className="font-body text-xs text-danger mt-1">{error}</p>}
 
       {/* Portal Dropdown Menu — Mounted to document.body to NEVER get cut off by parent overflow */}
       {isOpen &&
@@ -219,13 +219,13 @@ export function SearchableSelect({
               width: `${coords.width}px`,
               zIndex: 99999,
             }}
-            className="bg-zinc-950/98 backdrop-blur-xl border border-white/20 rounded-xl shadow-2xl overflow-hidden animate-in fade-in duration-150"
+            className="portal-overlay bg-surface backdrop-blur-xl border border-white/15 rounded-xl shadow-2xl overflow-hidden animate-in fade-in duration-150"
           >
             {/* Search Bar at Top */}
-            <div className="p-2.5 border-b border-white/10 bg-white/[0.03]">
-              <div className="relative">
+            <div className="p-2.5 border-b border-white/10 bg-surface">
+              <div className="relative flex items-center">
                 <svg
-                  className="w-4 h-4 text-white/40 absolute left-3 top-1/2 -translate-y-1/2"
+                  className="w-4 h-4 text-neutral-400 absolute left-3 pointer-events-none"
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
@@ -243,13 +243,14 @@ export function SearchableSelect({
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search by ID, code, or name…"
-                  className="w-full bg-white/5 border border-white/10 rounded-lg pl-9 pr-8 py-2 text-xs text-white placeholder-white/30 focus:outline-none focus:border-red/50 transition-colors"
+                  className="w-full bg-background border border-white/12 rounded-lg pl-9 pr-8 py-2 font-body text-xs text-white placeholder-neutral-400 focus:outline-none focus:border-red transition-colors"
                 />
                 {search && (
                   <button
                     type="button"
                     onClick={() => setSearch('')}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-white/40 hover:text-white text-xs"
+                    aria-label="Clear search"
+                    className="absolute right-2.5 text-neutral-400 hover:text-white text-xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red rounded"
                   >
                     ✕
                   </button>
@@ -258,15 +259,15 @@ export function SearchableSelect({
             </div>
 
             {/* Table Header: ID, Names */}
-            <div className="grid grid-cols-12 px-3 py-2 bg-white/[0.04] border-b border-white/5 text-[10px] font-mono uppercase tracking-wider text-white/40 font-semibold">
+            <div className="grid grid-cols-12 px-3 py-2 bg-surface/70 border-b border-white/10 font-body text-[11px] uppercase tracking-wider text-neutral-400 font-semibold">
               <span className="col-span-4">{idColLabel}</span>
               <span className="col-span-8">{nameColLabel}</span>
             </div>
 
             {/* Options List */}
-            <div className="max-h-60 overflow-y-auto divide-y divide-white/[0.04] scrollbar-thin scrollbar-thumb-white/15">
+            <div className="max-h-60 overflow-y-auto divide-y divide-white/[0.06]">
               {filteredOptions.length === 0 ? (
-                <div className="py-6 text-center text-xs text-white/30 font-mono">
+                <div className="py-6 text-center font-body text-xs text-neutral-400">
                   No matching records found.
                 </div>
               ) : (
@@ -276,19 +277,19 @@ export function SearchableSelect({
                     <div
                       key={opt.id}
                       onClick={() => handleSelect(opt.id)}
-                      className={`grid grid-cols-12 items-center px-3 py-2.5 cursor-pointer text-xs transition-colors ${
+                      className={`grid grid-cols-12 items-center px-3 py-2.5 cursor-pointer font-body text-xs transition-colors ${
                         isSelected
                           ? 'bg-red/20 text-white'
-                          : 'hover:bg-white/10 text-white/80 hover:text-white'
+                          : 'hover:bg-white/10 text-neutral-200 hover:text-white'
                       }`}
                     >
                       {/* ID / Code Column */}
-                      <div className="col-span-4 flex items-center gap-1.5 font-mono">
+                      <div className="col-span-4 flex items-center gap-1.5">
                         <span
                           className={`px-1.5 py-0.5 rounded text-[11px] font-bold ${
                             isSelected
                               ? 'bg-red text-white'
-                              : 'bg-white/5 text-red/90 border border-white/10'
+                              : 'bg-surface text-red-300 border border-white/12'
                           }`}
                         >
                           {opt.codeOrId}
@@ -297,11 +298,11 @@ export function SearchableSelect({
 
                       {/* Name Column */}
                       <div className="col-span-8 truncate">
-                        <p className={`font-semibold truncate ${isSelected ? 'text-white' : 'text-white/90'}`}>
+                        <p className={`font-semibold truncate ${isSelected ? 'text-white' : 'text-neutral-100'}`}>
                           {opt.name}
                         </p>
                         {opt.subtitle && (
-                          <p className="text-[10px] text-white/40 truncate font-mono">
+                          <p className="text-xs text-neutral-400 truncate font-body">
                             {opt.subtitle}
                           </p>
                         )}

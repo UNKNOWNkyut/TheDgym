@@ -1,7 +1,8 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
-import { Badge } from '@/components/ui/Badge'
+import { DotPattern, useDotTheme } from '@/components/ui/dot-pattern'
+import { ThemeToggleButton } from '@/components/ui/ThemeToggleButton'
 import { MemberAccountMenu } from '@/components/layout/MemberAccountMenu'
 import { NotificationBell } from '@/components/notifications/NotificationBell'
 import { getInitials } from '@/utils/formatters'
@@ -28,6 +29,12 @@ const NAV_ITEMS: NavConfig[] = [
     href: '/manage',
     roles: ['admin'],
     icon: <NavIcon d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />,
+  },
+  {
+    label: 'My Dashboard',
+    href: '/dashboard',
+    roles: ['trainer', 'member', 'user'],
+    icon: <NavIcon d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />,
   },
   {
     label: 'Members',
@@ -104,12 +111,6 @@ const NAV_ITEMS: NavConfig[] = [
     icon: <NavIcon d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />,
   },
   {
-    label: 'My Dashboard',
-    href: '/dashboard',
-    roles: ['trainer', 'member', 'user'],
-    icon: <NavIcon d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />,
-  },
-  {
     label: 'Your Plan',
     href: '/dashboard/plan',
     roles: ['member'],
@@ -123,22 +124,26 @@ const NAV_ITEMS: NavConfig[] = [
   },
 ]
 
-function getRoleBadgeVariant(role: string) {
-  switch (role) {
-    case 'admin':
-      return 'danger' as const
-    case 'trainer':
-      return 'warning' as const
-    default:
-      return 'success' as const
-  }
-}
-
 export function ManagementLayout() {
   const { user, logout } = useAuth()
+  const { theme } = useDotTheme()
+  const isLight = theme === 'light'
   const location = useLocation()
   const navigate = useNavigate()
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const menuButtonRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (!sidebarOpen) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setSidebarOpen(false)
+        menuButtonRef.current?.focus()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [sidebarOpen])
 
   const handleLogout = async () => {
     await logout()
@@ -166,31 +171,35 @@ export function ManagementLayout() {
           ? 'User Portal'
           : 'Member Portal'
 
+  const focusRing =
+    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red focus-visible:ring-offset-2 focus-visible:ring-offset-background'
+
   return (
-    <div className="h-screen w-screen bg-background flex overflow-hidden">
+    <div className="portal-shell relative h-screen w-screen bg-background text-white flex overflow-hidden font-body transition-colors duration-300">
       {sidebarOpen && (
         <div
-          className="fixed inset-0 bg-black/70 z-40 md:hidden backdrop-blur-sm"
+          className="fixed inset-0 bg-black/75 z-40 md:hidden backdrop-blur-sm"
           onClick={() => setSidebarOpen(false)}
+          aria-hidden="true"
         />
       )}
 
       <aside
-        className={`fixed top-0 left-0 h-full w-64 bg-surface border-r border-white/8 flex flex-col z-40 transform transition-transform duration-300 md:relative md:translate-x-0 shrink-0 select-none ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+        className={`fixed top-0 left-0 h-full w-64 bg-surface border-r border-white/10 flex flex-col z-40 transform transition-transform duration-300 md:relative md:translate-x-0 shrink-0 select-none ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
       >
-        <div className="p-5 border-b border-white/8 flex items-center justify-between">
+        <div className="p-5 border-b border-white/10 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <img
-              src="/assets/logos/thedgym.png"
+              src={isLight ? '/assets/logos/thedgym-light.png' : '/assets/logos/thedgym.png'}
               alt="The DGym"
-              className="h-10 w-auto object-contain drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)]"
+              className={`h-10 w-auto object-contain${isLight ? '' : ' drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)]'}`}
             />
             <div>
               <p className="text-xs font-bold text-white uppercase tracking-wider leading-none">
                 The DGym
               </p>
-              <p className="text-[10px] text-white/40 mt-1 uppercase tracking-widest font-mono">
+              <p className="text-xs text-neutral-400 mt-1 font-medium">
                 {portalSubtitle}
               </p>
             </div>
@@ -199,14 +208,15 @@ export function ManagementLayout() {
           <button
             type="button"
             onClick={() => setSidebarOpen(false)}
-            className="md:hidden p-1 text-white/40 hover:text-white"
+            aria-label="Close navigation menu"
+            className={`md:hidden p-1.5 rounded-lg text-neutral-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer ${focusRing}`}
           >
             ✕
           </button>
         </div>
 
-        <nav className="flex-1 p-3 space-y-1.5 overflow-y-auto">
-          <p className="text-[10px] uppercase tracking-widest text-white/30 px-3 py-1.5 font-mono">
+        <nav aria-label="Portal navigation" className="flex-1 p-3 space-y-1.5 overflow-y-auto">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400 px-3 py-1.5">
             Navigation
           </p>
 
@@ -223,12 +233,14 @@ export function ManagementLayout() {
                 key={item.href}
                 to={item.href}
                 onClick={() => setSidebarOpen(false)}
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all ${isActive
-                    ? 'bg-red/10 text-red border border-red/20 font-semibold'
-                    : 'text-white/60 hover:text-white hover:bg-white/5'
-                  }`}
+                aria-current={isActive ? 'page' : undefined}
+                className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors ${focusRing} ${
+                  isActive
+                    ? 'bg-transparent border-0 text-red font-semibold'
+                    : 'bg-transparent border-0 font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-white'
+                }`}
               >
-                <span className={isActive ? 'text-red' : 'text-white/40'}>{item.icon}</span>
+                <span className={isActive ? 'text-red' : 'text-current'}>{item.icon}</span>
                 {item.label}
               </Link>
             )
@@ -239,18 +251,23 @@ export function ManagementLayout() {
           (user.role === 'member' || user.role === 'user' ? (
             <MemberAccountMenu user={user} onLogout={handleLogout} />
           ) : (
-            <div className="p-4 border-t border-white/8 bg-surface-2/40">
+            <div className="p-4 border-t border-white/10 bg-surface/80">
               <div className="flex items-center gap-3 mb-3">
                 <div className="w-9 h-9 rounded-full bg-red text-white flex items-center justify-center font-bold text-xs uppercase shrink-0 shadow-sm">
                   {getInitials(user.full_name) || user.full_name.slice(0, 2)}
                 </div>
 
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-white truncate leading-tight">
-                    {user.full_name}
-                  </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-sm font-semibold text-white truncate leading-tight">
+                      {user.full_name}
+                    </p>
+                    <ThemeToggleButton />
+                  </div>
                   <div className="mt-1">
-                    <Badge variant={getRoleBadgeVariant(user.role)}>{user.role}</Badge>
+                    <span className="text-xs font-medium text-zinc-900 dark:text-white bg-transparent border-0">
+                      {user.role}
+                    </span>
                   </div>
                 </div>
               </div>
@@ -258,7 +275,7 @@ export function ManagementLayout() {
               <button
                 type="button"
                 onClick={handleLogout}
-                className="w-full text-left px-3 py-2 rounded-lg text-xs font-medium text-white/60 hover:text-red hover:bg-white/5 transition-colors flex items-center gap-2 border border-white/5"
+                className={`w-full text-left px-3 py-2 rounded-lg text-xs font-medium text-neutral-200 hover:text-red-300 hover:bg-white/[0.06] transition-colors flex items-center gap-2 border border-white/10 cursor-pointer ${focusRing}`}
               >
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path
@@ -274,14 +291,34 @@ export function ManagementLayout() {
           ))}
       </aside>
 
-      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
-        <header className="shrink-0 flex items-center justify-between px-4 md:px-8 py-3.5 border-b border-white/8 bg-surface/50 backdrop-blur-md z-30">
+      <div className="relative flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+        <div
+          className={`pointer-events-none absolute inset-0 z-0 transition-opacity duration-300 ${isLight ? 'opacity-65' : 'opacity-20'}`}
+          aria-hidden="true"
+        >
+          <DotPattern
+            width={24}
+            height={24}
+            cx={1}
+            cy={1}
+            cr={1}
+            className={
+              isLight
+                ? 'fill-zinc-400/75 md:fill-zinc-500/70'
+                : 'fill-slate-500/40 md:fill-slate-400/50'
+            }
+          />
+        </div>
+
+        <header className="relative z-30 shrink-0 flex items-center justify-between px-4 md:px-8 py-3.5 border-b border-white/10 bg-background/90 backdrop-blur-md">
           <div className="flex items-center gap-3">
             <button
+              ref={menuButtonRef}
               type="button"
               onClick={() => setSidebarOpen(true)}
-              className="md:hidden p-2 rounded-lg text-white/60 hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
+              className={`md:hidden p-2 rounded-lg text-neutral-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer ${focusRing}`}
               aria-label="Open menu"
+              aria-expanded={sidebarOpen}
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
@@ -292,11 +329,11 @@ export function ManagementLayout() {
             {user && (user.role === 'member' || user.role === 'user') && (
               <Link
                 to="/"
-                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-white/10 bg-white/5 hover:bg-white/10 hover:border-white/25 text-xs font-medium text-white/70 hover:text-white transition-all duration-150 group"
+                className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-white/12 bg-surface hover:bg-surface-2 hover:border-white/25 text-xs font-medium text-neutral-200 hover:text-white transition-all duration-150 group ${focusRing}`}
                 title="Return to Public Website"
               >
                 <svg
-                  className="w-3.5 h-3.5 text-white/40 group-hover:text-white transition-transform group-hover:-translate-x-0.5"
+                  className="w-3.5 h-3.5 text-neutral-400 group-hover:text-white transition-transform group-hover:-translate-x-0.5"
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
@@ -314,7 +351,7 @@ export function ManagementLayout() {
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto min-w-0">
+        <main className="relative z-10 flex-1 overflow-y-auto min-w-0">
           <Outlet />
         </main>
       </div>

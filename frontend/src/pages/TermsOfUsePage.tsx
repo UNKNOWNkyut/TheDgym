@@ -4,7 +4,6 @@ import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { useGSAP } from '@gsap/react'
 import { SEO } from '@/components/ui/SEO'
-import { Badge } from '@/components/ui/Badge'
 import { Card } from '@/components/ui/Card'
 import { GYM_INFO } from '@/constants/gymInfo'
 
@@ -93,19 +92,6 @@ export function TermsOfUsePage() {
         className="border-b border-zinc-200 dark:border-white/8 section-padding bg-white/70 dark:bg-black"
       >
         <div className="container-dgym">
-          <div className="terms-hero-item flex flex-wrap items-center gap-2 mb-4">
-            <Badge
-              variant="default"
-              size="sm"
-              className="!bg-zinc-200/80 dark:!bg-white/10 !text-zinc-800 dark:!text-white/80 !border-zinc-300 dark:!border-white/10"
-            >
-              LEGAL AGREEMENT
-            </Badge>
-            <span className="text-xs uppercase font-mono tracking-widest text-zinc-600 dark:text-white/50">
-              FACILITY RULES &amp; MEMBERSHIP CONDITIONS
-            </span>
-          </div>
-
           <h1 className="terms-hero-item font-display text-4xl sm:text-6xl md:text-7xl font-black uppercase tracking-tight text-zinc-950 dark:text-white mb-6 max-w-4xl">
             Terms of Use
           </h1>
@@ -116,7 +102,7 @@ export function TermsOfUsePage() {
             facility safety guidelines, billing conditions, and the athlete liability release.
           </p>
 
-          <div className="terms-hero-item flex flex-wrap items-center gap-y-2 gap-x-6 text-xs text-zinc-500 dark:text-white/45 font-mono">
+          <div className="terms-hero-item flex flex-wrap items-center gap-y-2 gap-x-6 text-xs text-zinc-500 dark:text-neutral-400">
             <span>EFFECTIVE DATE: OCTOBER 2026</span>
             <span aria-hidden="true">•</span>
             <span>LAST REVISED: OCTOBER 2026</span>
@@ -130,10 +116,10 @@ export function TermsOfUsePage() {
       <div ref={contentRef} className="container-dgym py-12 md:py-20">
         {/* Document Navigation Tabs */}
         <div className="flex flex-wrap items-center justify-between gap-4 mb-10 pb-6 border-b border-zinc-200 dark:border-white/8">
-          <div className="flex items-center gap-2 p-1 rounded-xl border border-zinc-200 dark:border-white/10 bg-white dark:bg-[#0f0f12] w-fit shadow-xs dark:shadow-none">
+          <div className="flex items-center gap-2 p-1 rounded-xl border border-zinc-200 dark:border-white/10 bg-white dark:bg-surface w-fit shadow-xs dark:shadow-none">
             <Link
               to="/privacy"
-              className="flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold uppercase tracking-wider font-mono text-zinc-600 dark:text-white/60 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-white/5 transition-all"
+              className="flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold uppercase tracking-wider text-zinc-600 dark:text-white/60 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-white/5 transition-all"
             >
               <svg
                 width="14"
@@ -154,7 +140,7 @@ export function TermsOfUsePage() {
             <Link
               to="/terms"
               aria-current="page"
-              className="flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider font-mono bg-red text-white shadow-sm transition-all"
+              className="flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wider bg-red text-white shadow-sm transition-all"
             >
               <svg
                 width="14"
@@ -176,7 +162,7 @@ export function TermsOfUsePage() {
             </Link>
           </div>
 
-          <p className="text-xs text-zinc-500 dark:text-white/45 font-mono">
+          <p className="text-xs text-zinc-500 dark:text-neutral-400">
             Standalone Page: <span className="text-zinc-900 dark:text-white">thedgym.com/terms</span>
           </p>
         </div>
@@ -185,8 +171,8 @@ export function TermsOfUsePage() {
           {/* Quick Navigation Sidebar */}
           <aside className="lg:col-span-4">
             <div className="lg:sticky lg:top-28 space-y-6">
-              <Card className="p-6 !border-zinc-200 dark:!border-white/10 !bg-white dark:!bg-[#0f0f12] !shadow-sm dark:!shadow-none">
-                <h2 className="text-xs font-bold uppercase tracking-widest text-zinc-500 dark:text-white/45 font-mono mb-4">
+              <Card className="p-6 !border-zinc-200 dark:!border-white/10 !bg-white dark:!bg-surface !shadow-sm dark:!shadow-none">
+                <h2 className="text-xs font-bold uppercase tracking-widest text-zinc-500 dark:text-neutral-400 mb-4">
                   TERMS TABLE OF CONTENTS
                 </h2>
                 <nav className="space-y-1.5" aria-label="Terms of Use Sections">
@@ -213,8 +199,8 @@ export function TermsOfUsePage() {
               </Card>
 
               {/* Core Facility Rules Summary */}
-              <Card className="p-6 !border-zinc-200 dark:!border-white/10 !bg-white/90 dark:!bg-[#0f0f12]/60 !shadow-sm dark:!shadow-none space-y-4">
-                <h3 className="text-xs font-bold uppercase tracking-widest text-zinc-500 dark:text-white/45 font-mono">
+              <Card className="p-6 !border-zinc-200 dark:!border-white/10 !bg-white/90 dark:!bg-surface/60 !shadow-sm dark:!shadow-none space-y-4">
+                <h3 className="text-xs font-bold uppercase tracking-widest text-zinc-500 dark:text-neutral-400">
                   GYM FLOOR COMMANDMENTS
                 </h3>
                 <div className="space-y-3 text-xs text-zinc-700 dark:text-white/75">
@@ -257,9 +243,6 @@ export function TermsOfUsePage() {
           <div className="lg:col-span-8 space-y-12 text-zinc-700 dark:text-white/80 leading-relaxed text-sm md:text-base">
             {/* Section 1 */}
             <section id="agreement" className="reveal-card scroll-mt-28 space-y-4">
-              <span className="text-xs uppercase font-mono font-bold tracking-widest text-red">
-                SECTION 01
-              </span>
               <h2 className="font-display text-2xl md:text-3xl font-bold uppercase tracking-tight text-zinc-950 dark:text-white">
                 1. Agreement to Terms
               </h2>
@@ -288,9 +271,6 @@ export function TermsOfUsePage() {
 
             {/* Section 2 */}
             <section id="eligibility" className="reveal-card scroll-mt-28 space-y-4">
-              <span className="text-xs uppercase font-mono font-bold tracking-widest text-red">
-                SECTION 02
-              </span>
               <h2 className="font-display text-2xl md:text-3xl font-bold uppercase tracking-tight text-zinc-950 dark:text-white">
                 2. Eligibility &amp; Account Security
               </h2>
@@ -310,9 +290,6 @@ export function TermsOfUsePage() {
 
             {/* Section 3 */}
             <section id="memberships" className="reveal-card scroll-mt-28 space-y-4">
-              <span className="text-xs uppercase font-mono font-bold tracking-widest text-red">
-                SECTION 03
-              </span>
               <h2 className="font-display text-2xl md:text-3xl font-bold uppercase tracking-tight text-zinc-950 dark:text-white">
                 3. Membership Plans, Billing &amp; Payments
               </h2>
@@ -324,7 +301,7 @@ export function TermsOfUsePage() {
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="p-3.5 rounded-xl border border-zinc-200 dark:border-white/8 bg-white dark:bg-white/[0.02] shadow-xs dark:shadow-none">
-                    <p className="font-bold text-zinc-950 dark:text-white text-xs uppercase font-mono mb-1">
+                    <p className="font-bold text-zinc-950 dark:text-white text-xs uppercase mb-1">
                       Day Pass
                     </p>
                     <p className="text-[11px] text-zinc-600 dark:text-white/65">
@@ -332,7 +309,7 @@ export function TermsOfUsePage() {
                     </p>
                   </div>
                   <div className="p-3.5 rounded-xl border border-zinc-200 dark:border-white/8 bg-white dark:bg-white/[0.02] shadow-xs dark:shadow-none">
-                    <p className="font-bold text-zinc-950 dark:text-white text-xs uppercase font-mono mb-1">
+                    <p className="font-bold text-zinc-950 dark:text-white text-xs uppercase mb-1">
                       Monthly Unlimited
                     </p>
                     <p className="text-[11px] text-zinc-600 dark:text-white/65">
@@ -341,7 +318,7 @@ export function TermsOfUsePage() {
                     </p>
                   </div>
                   <div className="p-3.5 rounded-xl border border-zinc-200 dark:border-white/8 bg-white dark:bg-white/[0.02] shadow-xs dark:shadow-none">
-                    <p className="font-bold text-zinc-950 dark:text-white text-xs uppercase font-mono mb-1">
+                    <p className="font-bold text-zinc-950 dark:text-white text-xs uppercase mb-1">
                       Multi-Month &amp; Annual
                     </p>
                     <p className="text-[11px] text-zinc-600 dark:text-white/65">
@@ -372,14 +349,11 @@ export function TermsOfUsePage() {
 
             {/* Section 4 */}
             <section id="liability-waiver" className="reveal-card scroll-mt-28 space-y-4">
-              <span className="text-xs uppercase font-mono font-bold tracking-widest text-red">
-                SECTION 04
-              </span>
               <h2 className="font-display text-2xl md:text-3xl font-bold uppercase tracking-tight text-zinc-950 dark:text-white">
                 4. Assumption of Risk &amp; Liability Release Waiver
               </h2>
               <div className="p-5 rounded-2xl border border-red/30 bg-red/5 space-y-4">
-                <p className="text-xs font-bold uppercase tracking-wider text-red font-mono">
+                <p className="text-xs font-bold uppercase tracking-wider text-red">
                   CRITICAL LEGAL NOTICE — PLEASE READ WITH CARE
                 </p>
                 <p className="text-xs sm:text-sm text-zinc-900 dark:text-white/90 leading-relaxed font-medium">
@@ -413,9 +387,6 @@ export function TermsOfUsePage() {
 
             {/* Section 5 */}
             <section id="code-of-conduct" className="reveal-card scroll-mt-28 space-y-4">
-              <span className="text-xs uppercase font-mono font-bold tracking-widest text-red">
-                SECTION 05
-              </span>
               <h2 className="font-display text-2xl md:text-3xl font-bold uppercase tracking-tight text-zinc-950 dark:text-white">
                 5. Gym Floor Rules &amp; Lifting Etiquette
               </h2>
@@ -485,9 +456,6 @@ export function TermsOfUsePage() {
 
             {/* Section 6 */}
             <section id="personal-training" className="reveal-card scroll-mt-28 space-y-4">
-              <span className="text-xs uppercase font-mono font-bold tracking-widest text-red">
-                SECTION 06
-              </span>
               <h2 className="font-display text-2xl md:text-3xl font-bold uppercase tracking-tight text-zinc-950 dark:text-white">
                 6. Personal Training &amp; Classes
               </h2>
@@ -505,9 +473,6 @@ export function TermsOfUsePage() {
 
             {/* Section 7 */}
             <section id="lockers-valuables" className="reveal-card scroll-mt-28 space-y-4">
-              <span className="text-xs uppercase font-mono font-bold tracking-widest text-red">
-                SECTION 07
-              </span>
               <h2 className="font-display text-2xl md:text-3xl font-bold uppercase tracking-tight text-zinc-950 dark:text-white">
                 7. Lockers &amp; Personal Property
               </h2>
@@ -525,9 +490,6 @@ export function TermsOfUsePage() {
 
             {/* Section 8 */}
             <section id="suspension" className="reveal-card scroll-mt-28 space-y-4">
-              <span className="text-xs uppercase font-mono font-bold tracking-widest text-red">
-                SECTION 08
-              </span>
               <h2 className="font-display text-2xl md:text-3xl font-bold uppercase tracking-tight text-zinc-950 dark:text-white">
                 8. Suspension &amp; Membership Termination
               </h2>
@@ -550,9 +512,6 @@ export function TermsOfUsePage() {
 
             {/* Section 9 */}
             <section id="intellectual-property" className="reveal-card scroll-mt-28 space-y-4">
-              <span className="text-xs uppercase font-mono font-bold tracking-widest text-red">
-                SECTION 09
-              </span>
               <h2 className="font-display text-2xl md:text-3xl font-bold uppercase tracking-tight text-zinc-950 dark:text-white">
                 9. Intellectual Property
               </h2>
@@ -565,9 +524,6 @@ export function TermsOfUsePage() {
 
             {/* Section 10 */}
             <section id="governing-law" className="reveal-card scroll-mt-28 space-y-4">
-              <span className="text-xs uppercase font-mono font-bold tracking-widest text-red">
-                SECTION 10
-              </span>
               <h2 className="font-display text-2xl md:text-3xl font-bold uppercase tracking-tight text-zinc-950 dark:text-white">
                 10. Governing Law &amp; Dispute Resolution
               </h2>
@@ -581,9 +537,6 @@ export function TermsOfUsePage() {
 
             {/* Section 11 */}
             <section id="contact" className="reveal-card scroll-mt-28 space-y-4">
-              <span className="text-xs uppercase font-mono font-bold tracking-widest text-red">
-                SECTION 11
-              </span>
               <h2 className="font-display text-2xl md:text-3xl font-bold uppercase tracking-tight text-zinc-950 dark:text-white">
                 11. Contact &amp; Customer Support
               </h2>
@@ -591,9 +544,9 @@ export function TermsOfUsePage() {
                 If you have questions regarding these Terms or membership policies, our front desk
                 and management team are at your service:
               </p>
-              <Card className="p-6 !border-zinc-200 dark:!border-white/10 !bg-white dark:!bg-[#0f0f12] !shadow-sm dark:!shadow-none">
+              <Card className="p-6 !border-zinc-200 dark:!border-white/10 !bg-white dark:!bg-surface !shadow-sm dark:!shadow-none">
                 <div className="space-y-3 text-xs sm:text-sm">
-                  <p className="text-zinc-950 dark:text-white font-bold uppercase tracking-wider font-mono">
+                  <p className="text-zinc-950 dark:text-white font-bold uppercase tracking-wider">
                     The DGym Member Services
                   </p>
                   <p className="text-zinc-700 dark:text-white/75">

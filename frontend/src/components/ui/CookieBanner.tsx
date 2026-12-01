@@ -53,7 +53,7 @@ export function CookieBanner() {
         <div className="flex items-center gap-3 shrink-0">
           <button
             onClick={decline}
-            className="text-sm text-white/40 hover:text-white/70 transition-colors focus-visible:outline-2 focus-visible:outline-white/50 focus-visible:outline-offset-2 rounded"
+            className="text-sm text-neutral-400 hover:text-white/70 transition-colors focus-visible:outline-2 focus-visible:outline-white/50 focus-visible:outline-offset-2 rounded"
           >
             Decline
           </button>

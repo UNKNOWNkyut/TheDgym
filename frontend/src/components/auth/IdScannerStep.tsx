@@ -2,9 +2,14 @@ import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'reac
 import { useGSAP } from '@gsap/react'
 import { gsap } from 'gsap'
 import { Camera, CheckCircle2, RefreshCw, ShieldCheck, Upload, AlertCircle } from 'lucide-react'
-import { Button } from '@/components/ui/Button'
-import { Input } from '@/components/ui/Input'
+import { useDotTheme } from '@/components/ui/dot-pattern'
 import { QuarterRing } from '@/components/ui/quarter-ring'
+import {
+  authLabelClass,
+  authPillInputClass,
+  authPrimaryPillBtnClass,
+  authSecondaryPillBtnClass,
+} from '@/components/auth/onboardingStyles'
 import { api } from '@/services/api'
 import type { OcrScanResponse, SupportedIdType } from '@/types/auth'
 import { describeCameraError, extractIdFaceDescriptor, toCompressedJpegDataUrl } from '@/utils/faceBiometrics'
@@ -34,6 +39,7 @@ interface IdScannerStepProps {
   stepBadge?: string
   title?: string
   subtitle?: string
+  hideHeader?: boolean
   initialFullName?: string
   expectedFullName?: string
   initialIdType?: SupportedIdType
@@ -42,14 +48,30 @@ interface IdScannerStepProps {
   confirmLabel?: string
 }
 
-function renderStageIndicator(idx: number, currentIdx: number) {
+function renderStageIndicator(idx: number, currentIdx: number, isLight: boolean) {
   if (idx < currentIdx) {
-    return <CheckCircle2 className="w-3.5 h-3.5 text-white shrink-0" />
+    return (
+      <CheckCircle2
+        className={`w-3.5 h-3.5 shrink-0 ${isLight ? 'text-emerald-700' : 'text-white'}`}
+      />
+    )
   }
   if (idx === currentIdx) {
-    return <span className="w-2.5 h-2.5 rounded-full bg-white animate-pulse shrink-0 ml-0.5" />
+    return (
+      <span
+        className={`w-2.5 h-2.5 rounded-full animate-pulse shrink-0 ml-0.5 ${
+          isLight ? 'bg-red' : 'bg-white'
+        }`}
+      />
+    )
   }
-  return <span className="w-2.5 h-2.5 rounded-full bg-white/20 shrink-0 ml-0.5" />
+  return (
+    <span
+      className={`w-2.5 h-2.5 rounded-full shrink-0 ml-0.5 ${
+        isLight ? 'bg-zinc-300' : 'bg-white/20'
+      }`}
+    />
+  )
 }
 
 const VERIFY_STAGE_ORDER: Record<VerifyStage, number> = {
@@ -89,6 +111,7 @@ export function IdScannerStep({
   stepBadge = 'Step 1 • Valid ID & OCR Scan',
   title = 'Scan Valid ID',
   subtitle = 'Philippine National ID (PhilSys), Driver’s License, School ID, or any valid government ID.',
+  hideHeader = false,
   initialFullName = '',
   expectedFullName,
   initialIdType = 'philsys',
@@ -96,6 +119,8 @@ export function IdScannerStep({
   onBack,
   confirmLabel = 'Continue to Face Scan →',
 }: IdScannerStepProps) {
+  const { theme } = useDotTheme()
+  const isLight = theme === 'light'
   const containerRef = useRef<HTMLDivElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -360,32 +385,41 @@ export function IdScannerStep({
 
   return (
     <div ref={containerRef} className="space-y-5">
-      <div className="space-y-1">
-        <p className="text-[11px] uppercase tracking-widest text-red font-mono font-semibold">
-          {stepBadge}
-        </p>
-        <h2 className="font-display text-xl font-bold uppercase tracking-tight text-white">
-          {title}
-        </h2>
-        <p className="text-xs text-white/50 leading-relaxed">{subtitle}</p>
-      </div>
+      {!hideHeader && (
+        <div className="space-y-1">
+          <p className="text-[11px] uppercase tracking-widest text-red font-semibold">
+            {stepBadge}
+          </p>
+          <h2
+            className={`font-display text-xl font-bold uppercase tracking-tight ${
+              isLight ? 'text-zinc-950' : 'text-white'
+            }`}
+          >
+            {title}
+          </h2>
+          <p className={`text-xs leading-relaxed ${isLight ? 'text-zinc-600' : 'text-white/55'}`}>
+            {subtitle}
+          </p>
+        </div>
+      )}
 
       {/* ID Type Selector */}
       <div>
-        <label
-          htmlFor="id-type-select"
-          className="block text-xs uppercase tracking-widest text-white/50 font-semibold mb-1.5"
-        >
+        <label htmlFor="id-type-select" className={`${authLabelClass(isLight)} mb-2`}>
           ID Type
         </label>
         <select
           id="id-type-select"
           value={idType}
           onChange={(e) => setIdType(e.target.value as SupportedIdType)}
-          className="w-full px-3.5 py-2.5 bg-surface-2 border border-white/10 rounded-lg text-sm text-white focus:outline-none focus:border-red/40 transition-colors"
+          className={`${authPillInputClass(isLight)} cursor-pointer`}
         >
           {ID_TYPE_OPTIONS.map((opt) => (
-            <option key={opt.value} value={opt.value} className="bg-surface-2">
+            <option
+              key={opt.value}
+              value={opt.value}
+              className={isLight ? 'bg-white text-zinc-950' : 'bg-[#121214] text-zinc-100'}
+            >
               {opt.label} — {opt.hint}
             </option>
           ))}
@@ -393,7 +427,11 @@ export function IdScannerStep({
       </div>
 
       {/* Camera / Preview Frame */}
-      <div className="relative rounded-xl overflow-hidden border border-white/10 bg-black aspect-[16/10] flex items-center justify-center">
+      <div
+        className={`relative rounded-2xl overflow-hidden border bg-black aspect-[16/10] flex items-center justify-center ${
+          isLight ? 'border-zinc-900/20' : 'border-white/15'
+        }`}
+      >
         {previewDataUrl ? (
           <img
             src={previewDataUrl}
@@ -413,31 +451,34 @@ export function IdScannerStep({
                 className="pointer-events-none absolute inset-4 rounded-xl border-2 border-dashed border-white/35 flex items-end justify-center pb-3"
                 aria-hidden="true"
               >
-                <span className="px-2.5 py-1 rounded bg-black/70 text-[11px] font-mono text-white/80">
+                <span className="px-3 py-1 rounded-full bg-black/75 text-[11px] text-white/85">
                   Align front of ID inside frame
                 </span>
               </div>
             )}
             {!cameraReady && !cameraError && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/80 text-white/60 text-xs font-mono">
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/80 text-white/65 text-xs">
                 <QuarterRing className="w-8 h-8 text-red" />
                 <span>Starting ID camera...</span>
               </div>
             )}
             {cameraError && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-5 text-center bg-surface-2/95">
-                <Camera className="w-8 h-8 text-white/35" />
-                <p className="text-xs text-white/65 max-w-xs leading-relaxed">{cameraError}</p>
-                <Button
+              <div
+                className={`absolute inset-0 flex flex-col items-center justify-center gap-3 p-5 text-center ${
+                  isLight ? 'bg-zinc-900/95' : 'bg-[#0B0B0D]/95'
+                }`}
+              >
+                <Camera className="w-8 h-8 text-neutral-400" />
+                <p className="text-xs text-white/75 max-w-xs leading-relaxed">{cameraError}</p>
+                <button
                   type="button"
-                  variant="secondary"
-                  size="sm"
                   disabled={scanning}
                   onClick={() => void connectCamera(facingMode)}
+                  className="h-9 px-4 rounded-full border border-white/20 bg-white/10 hover:bg-white/15 text-white text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
                 >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  Retry Camera
-                </Button>
+                  <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Retry Camera</span>
+                </button>
               </div>
             )}
           </>
@@ -446,7 +487,7 @@ export function IdScannerStep({
         {scanning && (
           <div className="absolute inset-0 bg-black/85 backdrop-blur-sm flex flex-col items-center justify-center gap-3 p-4 text-center">
             <QuarterRing className="w-10 h-10 text-white" />
-            <p className="text-xs font-mono uppercase tracking-widest text-white">
+            <p className="text-xs uppercase tracking-widest text-white">
               Verifying ID Document...
             </p>
           </div>
@@ -464,54 +505,57 @@ export function IdScannerStep({
 
       {!previewDataUrl ? (
         <div className="flex flex-wrap items-center gap-2.5">
-          <Button
+          <button
             type="button"
-            variant="primary"
-            size="md"
-            className="flex-1"
             disabled={!cameraReady || scanning}
             onClick={handleCaptureFrame}
+            className={`${authPrimaryPillBtnClass(isLight)} flex-1 min-w-[180px]`}
           >
-            <Camera className="w-4 h-4" />
-            Capture & Scan ID
-          </Button>
-          <Button
+            <Camera className="w-4 h-4" aria-hidden="true" />
+            <span>Capture &amp; Scan ID</span>
+          </button>
+          <button
             type="button"
-            variant="secondary"
-            size="md"
             disabled={scanning}
             onClick={() => fileInputRef.current?.click()}
+            className={authSecondaryPillBtnClass(isLight)}
           >
-            <Upload className="w-4 h-4" />
-            Upload Photo
-          </Button>
-          <Button
+            <Upload className="w-4 h-4" aria-hidden="true" />
+            <span>Upload Photo</span>
+          </button>
+          <button
             type="button"
-            variant="ghost"
-            size="md"
             disabled={scanning}
             onClick={() => setFacingMode((m) => (m === 'environment' ? 'user' : 'environment'))}
             title="Switch camera"
+            aria-label="Switch camera"
+            className={`${authSecondaryPillBtnClass(isLight)} !px-3.5`}
           >
-            <RefreshCw className="w-4 h-4" />
-          </Button>
+            <RefreshCw className="w-4 h-4" aria-hidden="true" />
+          </button>
         </div>
       ) : (
-        <div className="flex items-center justify-between gap-2.5">
-          <Button type="button" variant="secondary" size="sm" disabled={scanning} onClick={handleRetake}>
-            <RefreshCw className="w-3.5 h-3.5" />
-            Retake ID Photo
-          </Button>
-          <Button
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <button
             type="button"
-            variant="ghost"
-            size="sm"
+            disabled={scanning}
+            onClick={handleRetake}
+            className={`${authSecondaryPillBtnClass(isLight)} !h-10 !px-4 !text-xs`}
+          >
+            <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Retake ID Photo</span>
+          </button>
+          <button
+            type="button"
             disabled={scanning}
             onClick={() => fileInputRef.current?.click()}
+            className={`text-xs font-medium inline-flex items-center gap-1.5 px-3 py-2 rounded-full transition-colors cursor-pointer disabled:opacity-50 ${
+              isLight ? 'text-zinc-600 hover:text-zinc-950' : 'text-zinc-400 hover:text-white'
+            }`}
           >
-            <Upload className="w-3.5 h-3.5" />
-            Upload Different File
-          </Button>
+            <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Upload Different File</span>
+          </button>
         </div>
       )}
 
@@ -520,7 +564,11 @@ export function IdScannerStep({
         <div
           role="status"
           aria-live="polite"
-          className="p-4 rounded-xl border border-white/15 bg-surface-2/80 space-y-4"
+          className={`p-4 rounded-2xl border space-y-4 ${
+            isLight
+              ? 'border-zinc-900/15 bg-white/80'
+              : 'border-white/15 bg-[#0B0B0D]'
+          }`}
         >
           <div className="space-y-2">
             {(
@@ -535,22 +583,48 @@ export function IdScannerStep({
               return (
                 <div
                   key={item.id}
-                  className={`flex items-center gap-2.5 text-xs font-mono ${
-                    isDoneOrCurrent ? 'text-white' : 'text-white/40'
+                  className={`flex items-center gap-2.5 text-xs ${
+                    isDoneOrCurrent
+                      ? isLight
+                        ? 'text-zinc-950 font-medium'
+                        : 'text-white'
+                      : isLight
+                        ? 'text-zinc-500'
+                        : 'text-neutral-400'
                   }`}
                 >
-                  {renderStageIndicator(idx, currentIdx)}
+                  {renderStageIndicator(idx, currentIdx, isLight)}
                   <span>{item.label}</span>
                 </div>
               )
             })}
           </div>
 
-          <div className="space-y-2.5 pt-2 border-t border-white/10">
-            <div className="h-3 w-28 rounded bg-white/15 animate-pulse" />
-            <div className="h-10 w-full rounded-lg bg-white/10 animate-pulse" />
-            <div className="h-3 w-36 rounded bg-white/15 animate-pulse" />
-            <div className="h-10 w-full rounded-lg bg-white/10 animate-pulse" />
+          <div
+            className={`space-y-2.5 pt-2 border-t ${
+              isLight ? 'border-zinc-900/10' : 'border-white/10'
+            }`}
+          >
+            <div
+              className={`h-3 w-28 rounded animate-pulse ${
+                isLight ? 'bg-zinc-300' : 'bg-white/15'
+              }`}
+            />
+            <div
+              className={`h-10 w-full rounded-full animate-pulse ${
+                isLight ? 'bg-zinc-200' : 'bg-white/10'
+              }`}
+            />
+            <div
+              className={`h-3 w-36 rounded animate-pulse ${
+                isLight ? 'bg-zinc-300' : 'bg-white/15'
+              }`}
+            />
+            <div
+              className={`h-10 w-full rounded-full animate-pulse ${
+                isLight ? 'bg-zinc-200' : 'bg-white/10'
+              }`}
+            />
           </div>
         </div>
       )}
@@ -559,9 +633,13 @@ export function IdScannerStep({
       {scanError && (
         <div
           role="alert"
-          className="p-3.5 rounded-xl border border-red/30 bg-red/10 text-xs text-red-300 flex items-start gap-2.5"
+          className={`p-3.5 rounded-2xl border text-xs flex items-start gap-2.5 ${
+            isLight
+              ? 'border-red/30 bg-red/8 text-red-800'
+              : 'border-red/30 bg-red/10 text-red-300'
+          }`}
         >
-          <AlertCircle className="w-4 h-4 text-red shrink-0 mt-0.5" />
+          <AlertCircle className="w-4 h-4 text-red shrink-0 mt-0.5" aria-hidden="true" />
           <span>{scanError}</span>
         </div>
       )}
@@ -569,25 +647,36 @@ export function IdScannerStep({
       {nameMismatchWarning && idDescriptor && (
         <div
           role="alert"
-          className="p-3.5 rounded-xl border border-amber-400/35 bg-amber-400/10 text-xs text-amber-200 flex items-start gap-2.5"
+          className={`p-3.5 rounded-2xl border text-xs flex items-start gap-2.5 ${
+            isLight
+              ? 'border-amber-600/35 bg-amber-50 text-amber-900'
+              : 'border-amber-400/35 bg-amber-400/10 text-amber-200'
+          }`}
         >
-          <AlertCircle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+          <AlertCircle
+            className={`w-4 h-4 shrink-0 mt-0.5 ${isLight ? 'text-amber-700' : 'text-amber-300'}`}
+            aria-hidden="true"
+          />
           <span>{nameMismatchWarning}</span>
         </div>
       )}
 
       {ocrStatusMsg && idDescriptor && (
         <div
-          className={`p-3.5 rounded-xl border text-xs flex items-start gap-2.5 ${
+          className={`p-3.5 rounded-2xl border text-xs flex items-start gap-2.5 ${
             needsReview
-              ? 'border-amber-400/30 bg-amber-400/10 text-amber-200'
-              : 'border-emerald-400/25 bg-emerald-400/10 text-emerald-300'
+              ? isLight
+                ? 'border-amber-600/35 bg-amber-50 text-amber-900'
+                : 'border-amber-400/30 bg-amber-400/10 text-amber-200'
+              : isLight
+                ? 'border-emerald-600/35 bg-emerald-50 text-emerald-900'
+                : 'border-emerald-400/25 bg-emerald-400/10 text-emerald-300'
           }`}
         >
           {needsReview ? (
-            <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" />
+            <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
           ) : (
-            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
           )}
           <span>{ocrStatusMsg}</span>
         </div>
@@ -595,45 +684,64 @@ export function IdScannerStep({
 
       {/* Extracted & Editable Details (Manual Fallback Always Available) */}
       {idDescriptor && (
-        <div className="space-y-3.5 pt-2 border-t border-white/10">
-          <Input
-            label="Full Name (as shown on ID) *"
-            type="text"
-            name="ocr_full_name"
-            placeholder="Juan Dela Cruz"
-            value={fullName}
-            onChange={(e) => setFullName(e.target.value)}
-            required
-          />
-          <Input
-            label="ID Number (Optional — masked & hashed on server)"
-            type="text"
-            name="ocr_id_number"
-            placeholder="Auto-detected or leave blank"
-            value={idNumber}
-            onChange={(e) => setIdNumber(e.target.value)}
-          />
+        <div
+          className={`space-y-4 pt-3 border-t ${
+            isLight ? 'border-zinc-900/10' : 'border-white/10'
+          }`}
+        >
+          <div>
+            <label htmlFor="ocr-full-name" className={`${authLabelClass(isLight)} mb-2`}>
+              Full Name (as shown on ID) *
+            </label>
+            <input
+              id="ocr-full-name"
+              type="text"
+              name="ocr_full_name"
+              placeholder="Juan Dela Cruz"
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              required
+              className={authPillInputClass(isLight)}
+            />
+          </div>
+          <div>
+            <label htmlFor="ocr-id-number" className={`${authLabelClass(isLight)} mb-2`}>
+              ID Number (Optional — masked &amp; hashed on server)
+            </label>
+            <input
+              id="ocr-id-number"
+              type="text"
+              name="ocr_id_number"
+              placeholder="Auto-detected or leave blank"
+              value={idNumber}
+              onChange={(e) => setIdNumber(e.target.value)}
+              className={authPillInputClass(isLight)}
+            />
+          </div>
         </div>
       )}
 
       {/* Navigation */}
       <div className="flex items-center justify-between gap-3 pt-2">
         {onBack ? (
-          <Button type="button" variant="ghost" size="md" onClick={onBack}>
+          <button
+            type="button"
+            onClick={onBack}
+            className={`${authSecondaryPillBtnClass(isLight)} !px-5`}
+          >
             ← Back
-          </Button>
+          </button>
         ) : (
           <span />
         )}
-        <Button
+        <button
           type="button"
-          variant="primary"
-          size="md"
           disabled={!idDescriptor || scanning}
           onClick={handleConfirm}
+          className={authPrimaryPillBtnClass(isLight)}
         >
           {confirmLabel}
-        </Button>
+        </button>
       </div>
     </div>
   )
