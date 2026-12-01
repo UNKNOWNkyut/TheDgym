@@ -1,9 +1,28 @@
-import { useState, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { AnimatePresence } from 'framer-motion'
 import { gsap } from 'gsap'
 import { useGSAP } from '@gsap/react'
+import { Pause, Play, RefreshCw } from 'lucide-react'
 import { api } from '@/services/api'
+import { CollapsibleTablePreview } from '@/components/ui/CollapsibleTablePreview'
+import {
+  AnimatedTableRow,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/animated-table-rows'
 import { SEO } from '@/components/ui/SEO'
 import { AnalyticsMemberModal } from '@/components/manage/AnalyticsMemberModal'
+import { DateRangeFilterBar } from '@/components/manage/DateRangeFilterBar'
+import {
+  getCurrentMonthFilter,
+  toDateQueryParams,
+  type DateFilterValue,
+} from '@/components/manage/dateFilterUtils'
+import { useAnalyticsLiveSync } from '@/hooks/useAnalyticsLiveSync'
 import type {
   AnalyticsOverview,
   ChurnOverview,
@@ -14,7 +33,10 @@ import type {
 
 export function ManageAnalyticsPage() {
   const containerRef = useRef<HTMLDivElement>(null)
+  const requestSeqRef = useRef(0)
+  const markSyncedRef = useRef<() => void>(() => {})
 
+  const [dateFilter, setDateFilter] = useState<DateFilterValue>(() => getCurrentMonthFilter())
   const [analytics, setAnalytics] = useState<AnalyticsOverview | null>(null)
   const [churn, setChurn] = useState<ChurnOverview | null>(null)
   const [members, setMembers] = useState<AtRiskMemberItem[]>([])
@@ -31,59 +53,117 @@ export function ManageAnalyticsPage() {
   const [riskFilter, setRiskFilter] = useState<'ALL' | 'HIGH' | 'MEDIUM' | 'LOW'>('ALL')
   const [searchQuery, setSearchQuery] = useState('')
   const [isLoading, setIsLoading] = useState(true)
-  const [isRetraining, setIsRetraining] = useState(false)
-  const [notification, setNotification] = useState<string | null>(null)
-
   const [isRefreshing, setIsRefreshing] = useState(false)
 
-  // Fetch initial data
-  const loadData = async (silent = false) => {
-    if (!silent) setIsLoading(true)
-    else setIsRefreshing(true)
-    try {
-      const [analyticsData, churnData, membersData] = await Promise.all([
-        api.getAnalyticsOverview(),
-        api.getChurnOverview(),
-        api.getChurnMembers(),
-      ])
-      setAnalytics(analyticsData)
-      setChurn(churnData)
-      setMembers(membersData)
-    } catch (err) {
-      console.error('Failed to load analytics data:', err)
-    } finally {
-      setIsLoading(false)
-      setIsRefreshing(false)
-    }
-  }
+  const loadData = useCallback(
+    async (silent = false, filterOverride?: DateFilterValue) => {
+      const activeFilter = filterOverride ?? dateFilter
+      if (
+        activeFilter.mode === 'custom' &&
+        (!activeFilter.startDate ||
+          !activeFilter.endDate ||
+          activeFilter.startDate > activeFilter.endDate)
+      ) {
+        return
+      }
 
-  useEffect(() => {
-    loadData()
-    // Periodic refresh every 30 seconds for live attendance velocity and peak density
-    const interval = setInterval(() => {
-      loadData(true)
-    }, 30000)
-    return () => clearInterval(interval)
+      const seq = ++requestSeqRef.current
+      if (!silent) setIsLoading(true)
+      else setIsRefreshing(true)
+
+      try {
+        const [analyticsData, churnData, membersData] = await Promise.all([
+          api.getAnalyticsOverview(toDateQueryParams(activeFilter)),
+          api.getChurnOverview(),
+          api.getChurnMembers(),
+        ])
+        if (seq !== requestSeqRef.current) return
+        setAnalytics(analyticsData)
+        setChurn(churnData)
+        setMembers(membersData)
+        markSyncedRef.current()
+      } catch (err) {
+        console.error('Failed to load analytics data:', err)
+      } finally {
+        if (seq === requestSeqRef.current) {
+          setIsLoading(false)
+          setIsRefreshing(false)
+        }
+      }
+    },
+    [dateFilter],
+  )
+
+  const handleDateFilterChange = useCallback((next: DateFilterValue) => {
+    setDateFilter(next)
+    if (
+      next.mode !== 'custom' ||
+      (Boolean(next.startDate) && Boolean(next.endDate) && next.startDate <= next.endDate)
+    ) {
+      setIsLoading(true)
+    }
   }, [])
 
-  // Trigger XGBoost pipeline retraining
-  const handleRetrain = async () => {
-    setIsRetraining(true)
-    setNotification(null)
-    try {
-      const res = await api.retrainChurnPipeline()
-      setNotification(`Model successfully retrained. ${res.total_members_updated} member predictions updated.`)
-      await loadData()
-    } catch (err: any) {
-      setNotification('Failed to retrain model. Please verify administrator permissions.')
-    } finally {
-      setIsRetraining(false)
-      setTimeout(() => setNotification(null), 6000)
+  const {
+    connectionState,
+    lastSyncedAt,
+    isLiveEnabled,
+    setIsLiveEnabled,
+    markSynced,
+  } = useAnalyticsLiveSync({
+    onSync: () => loadData(true),
+    enabled: true,
+  })
+
+  useEffect(() => {
+    markSyncedRef.current = markSynced
+  }, [markSynced])
+
+  useEffect(() => {
+    if (
+      dateFilter.mode === 'custom' &&
+      (!dateFilter.startDate || !dateFilter.endDate || dateFilter.startDate > dateFilter.endDate)
+    ) {
+      return
     }
-  }
+
+    let cancelled = false
+    const seq = ++requestSeqRef.current
+
+    Promise.all([
+      api.getAnalyticsOverview(toDateQueryParams(dateFilter)),
+      api.getChurnOverview(),
+      api.getChurnMembers(),
+    ])
+      .then(([analyticsData, churnData, membersData]) => {
+        if (cancelled || seq !== requestSeqRef.current) return
+        setAnalytics(analyticsData)
+        setChurn(churnData)
+        setMembers(membersData)
+        markSyncedRef.current()
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          console.error('Failed to load analytics data:', err)
+        }
+      })
+      .finally(() => {
+        if (!cancelled && seq === requestSeqRef.current) {
+          setIsLoading(false)
+          setIsRefreshing(false)
+        }
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [dateFilter])
 
   // Open deep dive diagnosis modal with selected tab
-  const handleOpenDiagnosis = async (memberId: number, initialTab: 'DIAGNOSIS' | 'RETENTION' = 'DIAGNOSIS') => {
+  const handleOpenDiagnosis = async (
+    memberId: number,
+    initialTab: 'DIAGNOSIS' | 'RETENTION' = 'DIAGNOSIS',
+  ) => {
     setActiveModalTab(initialTab)
     setStrategy(null)
     setStrategyError(null)
@@ -110,8 +190,10 @@ export function ManageAnalyticsPage() {
       const result = await api.generateRetentionStrategy(selectedMember.member_id)
       setStrategy(result)
       setActiveModalTab('RETENTION')
-    } catch (err: any) {
-      setStrategyError(err?.message || 'Failed to generate AI strategy. Please try again.')
+    } catch (err: unknown) {
+      setStrategyError(
+        err instanceof Error ? err.message : 'Failed to generate AI strategy. Please try again.',
+      )
     } finally {
       setIsGeneratingStrategy(false)
     }
@@ -133,31 +215,40 @@ export function ManageAnalyticsPage() {
         action_url: strategy.offer_action_url,
       })
       setDispatchSuccess(res.message)
-      setStrategy((prev) => (prev ? { ...prev, status: 'dispatched', dispatched_at: new Date().toISOString() } : null))
-    } catch (err: any) {
-      setStrategyError(err?.message || 'Failed to dispatch offer. Please check connection.')
+      setStrategy((prev) =>
+        prev ? { ...prev, status: 'dispatched', dispatched_at: new Date().toISOString() } : null,
+      )
+    } catch (err: unknown) {
+      setStrategyError(
+        err instanceof Error ? err.message : 'Failed to dispatch offer. Please check connection.',
+      )
     } finally {
       setIsDispatchingOffer(false)
     }
   }
 
-  // GSAP Entrance Animations
+  // GSAP Entrance Animations (respecting prefers-reduced-motion)
   useGSAP(
     () => {
-      if (!isLoading) {
-        gsap.fromTo(
-          '.analytics-card',
-          { opacity: 0, y: 15 },
-          {
-            opacity: 1,
-            y: 0,
-            duration: 0.5,
-            stagger: 0.06,
-            ease: 'power2.out',
-            clearProps: 'opacity,transform',
-          },
-        )
+      if (isLoading) return
+      if (
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      ) {
+        return
       }
+      gsap.fromTo(
+        '.analytics-card',
+        { opacity: 0, y: 15 },
+        {
+          opacity: 1,
+          y: 0,
+          duration: 0.45,
+          stagger: 0.05,
+          ease: 'power2.out',
+          clearProps: 'opacity,transform',
+        },
+      )
     },
     { dependencies: [isLoading], scope: containerRef },
   )
@@ -183,151 +274,178 @@ export function ManageAnalyticsPage() {
   const retentionPct = churn?.overall_retention_rate_pct ?? 0
   const isHealthy = retentionPct >= 75
   const isWarning = retentionPct >= 50 && retentionPct < 75
-  const retentionStatusLabel = isHealthy ? 'Healthy' : isWarning ? 'Moderate' : 'Attention Needed'
-  const retentionStatusColor = isHealthy ? 'text-emerald-400' : isWarning ? 'text-amber-400' : 'text-red-400'
-  const retentionDotColor = isHealthy ? 'bg-emerald-400' : isWarning ? 'bg-amber-400' : 'bg-red-400'
+  const retentionStatusLabel = isHealthy
+    ? 'Healthy'
+    : isWarning
+      ? 'Moderate'
+      : 'Attention Needed'
+  const retentionStatusColor = isHealthy
+    ? 'text-emerald-400'
+    : isWarning
+      ? 'text-amber-400'
+      : 'text-red-400'
+  const retentionDotColor = isHealthy
+    ? 'bg-emerald-400'
+    : isWarning
+      ? 'bg-amber-400'
+      : 'bg-red-400'
+
+  const liveBadge =
+    connectionState === 'live'
+      ? {
+          dotClass: 'bg-emerald-400 animate-pulse',
+          pillClass: 'text-emerald-300',
+          label: 'Live',
+        }
+      : connectionState === 'paused'
+        ? {
+            dotClass: 'bg-neutral-500',
+            pillClass: 'text-neutral-300',
+            label: 'Paused',
+          }
+        : {
+            dotClass: 'bg-amber-400 animate-pulse',
+            pillClass: 'text-amber-300',
+            label: connectionState === 'reconnecting' ? 'Reconnecting' : 'Auto-Refresh',
+          }
+
+  const lastSyncedLabel = lastSyncedAt
+    ? lastSyncedAt.toLocaleTimeString('en-PH', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      })
+    : 'Syncing...'
 
   return (
-    <div ref={containerRef} className="space-y-8 py-4">
-      <SEO title="Analytics & Churn" description="The DGym operational analytics and churn insights." noIndex />
-      {/* Header & Model Action */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-white/10 pb-6">
+    <div ref={containerRef} className="space-y-6 p-6 md:p-8 max-w-7xl mx-auto font-body">
+      <SEO
+        title="Analytics & Churn"
+        description="The DGym operational analytics and churn insights."
+        noIndex
+      />
+
+      {/* Header & Live Sync Toolbar */}
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-white/10 pb-6">
         <div>
-          <span className="text-xs uppercase tracking-widest text-red-500 font-mono font-semibold">
-            Machine Learning & Gym Intelligence
-          </span>
-          <h1 className="text-3xl md:text-4xl font-black uppercase tracking-tight text-white mt-1">
-            Retention & Analytics
+          <h1 className="font-display text-3xl md:text-4xl font-bold uppercase tracking-tight text-white">
+            Retention &amp; Analytics
           </h1>
-          <p className="text-sm text-white/50 max-w-2xl mt-1">
+          <p className="text-sm text-neutral-300 max-w-2xl mt-1">
             Real-time facility attendance velocity, peak dwell monitoring, and predictive XGBoost member churn classification.
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => loadData(false)}
-            disabled={isLoading || isRefreshing}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-lg border border-white/20 bg-white/5 hover:bg-white/10 text-white text-xs uppercase tracking-widest font-mono font-semibold transition-all disabled:opacity-50"
-            title="Update real-time dwell, peak density, and check-ins"
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 shrink-0">
+          {/* Live Status Indicator */}
+          <div
+            className={`inline-flex items-center gap-2 py-2 text-xs font-medium bg-transparent border-0 ${liveBadge.pillClass}`}
+            title="WebSocket + visibility-aware live synchronization status"
           >
-            <svg
-              className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-emerald-400' : 'text-white/60'}`}
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-              />
-            </svg>
-            {isRefreshing ? 'Refreshing...' : 'Live Refresh'}
+            <span className={`w-2 h-2 rounded-full ${liveBadge.dotClass}`} />
+            <span className="font-semibold">{liveBadge.label}</span>
+            <span className="text-white/50">&bull;</span>
+            <span className="tabular-nums text-white/80">Updated {lastSyncedLabel}</span>
+          </div>
+
+          {/* Pause / Resume Live Sync */}
+          <button
+            type="button"
+            onClick={() => setIsLiveEnabled((prev) => !prev)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-white/[0.08] bg-transparent hover:bg-white/[0.05] text-xs font-semibold text-neutral-200 hover:text-white transition-colors cursor-pointer"
+            title={isLiveEnabled ? 'Pause automatic live updates' : 'Resume automatic live updates'}
+          >
+            {isLiveEnabled ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+            <span>{isLiveEnabled ? 'Pause' : 'Resume'}</span>
           </button>
 
+          {/* Manual Refresh */}
           <button
-            onClick={handleRetrain}
-            disabled={isRetraining}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-lg border border-red-500/30 bg-red-500/10 hover:bg-red-500/20 text-red-300 text-xs uppercase tracking-widest font-mono font-semibold transition-all disabled:opacity-50"
+            type="button"
+            onClick={() => void loadData(true)}
+            disabled={isLoading || isRefreshing}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-white/[0.08] bg-transparent hover:bg-white/[0.05] text-white text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
+            title="Update real-time dwell, peak density, and churn metrics now"
           >
-            <svg
-              className={`w-3.5 h-3.5 ${isRetraining ? 'animate-spin text-red-500' : 'text-red-400'}`}
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M13 10V3L4 14h7v7l9-11h-7z"
-              />
-            </svg>
-            {isRetraining ? 'Retraining Model...' : 'Retrain ML Model'}
+            <RefreshCw
+              className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-emerald-400' : 'text-neutral-300'}`}
+            />
+            <span>{isRefreshing ? 'Refreshing...' : 'Refresh Now'}</span>
           </button>
         </div>
       </div>
 
-      {notification && (
-        <div className="p-3.5 rounded-lg border border-red-500/30 bg-red-500/10 text-red-200 text-xs font-mono flex items-center justify-between">
-          <span>{notification}</span>
-          <button onClick={() => setNotification(null)} className="text-white/60 hover:text-white">
-            &times;
-          </button>
-        </div>
-      )}
+      {/* Synchronized Period Filter Bar */}
+      <DateRangeFilterBar value={dateFilter} onChange={handleDateFilterChange} />
 
       {/* Top Executive KPIs */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* KPI 1: Retention Health Rate */}
-        <div className="analytics-card p-5 rounded-xl border border-white/10 bg-[#0c0c0e] hover:border-white/20 transition-all">
-          <span className="text-[11px] uppercase tracking-widest text-white/40 font-mono">
+        <div className="analytics-card p-5 rounded-xl border border-white/[0.08] bg-transparent hover:border-white/20 transition-all">
+          <span className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">
             Overall Retention Rate
           </span>
-          <div className="flex items-baseline gap-2 mt-2">
-            <span className="text-3xl font-black text-white font-mono">
+          <div className="flex items-baseline gap-2.5 mt-2">
+            <span className="font-display text-3xl font-bold text-white tabular-nums">
               {churn?.overall_retention_rate_pct ?? '--'}%
             </span>
-            <span className={`text-xs font-mono font-medium flex items-center gap-1.5 ${retentionStatusColor}`}>
-              <span className={`inline-block w-1.5 h-1.5 rounded-full ${retentionDotColor} ${!isHealthy ? 'animate-pulse' : ''}`} />
+            <span className={`text-xs font-semibold flex items-center gap-1.5 ${retentionStatusColor}`}>
+              <span
+                className={`inline-block w-1.5 h-1.5 rounded-full ${retentionDotColor} ${!isHealthy ? 'animate-pulse' : ''}`}
+              />
               {retentionStatusLabel}
             </span>
           </div>
-          <span className="text-xs text-white/40 block mt-2">
-            Based on {churn?.total_members_assessed ?? 0} active & historical profiles
+          <span className="text-xs text-neutral-400 block mt-2">
+            Based on {churn?.total_members_assessed ?? 0} active &amp; historical profiles
           </span>
         </div>
 
         {/* KPI 2: At-Risk Attention Alert */}
-        <div className="analytics-card p-5 rounded-xl border border-red-500/20 bg-[#120a0a] hover:border-red-500/40 transition-all">
-          <span className="text-[11px] uppercase tracking-widest text-red-400/80 font-mono">
+        <div className="analytics-card p-5 rounded-xl border border-red/25 bg-transparent hover:border-red/45 transition-all">
+          <span className="text-xs uppercase tracking-wider text-red-400 font-semibold">
             High Churn Risk
           </span>
           <div className="flex items-baseline gap-2 mt-2">
-            <span className="text-3xl font-black text-red-400 font-mono">
+            <span className="font-display text-3xl font-bold text-red-400 tabular-nums">
               {churn?.high_risk_count ?? '--'}
             </span>
-            <span className="text-xs text-red-400/80 font-mono">
-              Athletes
-            </span>
+            <span className="text-xs font-medium text-red-300">Athletes</span>
           </div>
-          <span className="text-xs text-white/40 block mt-2">
+          <span className="text-xs text-neutral-400 block mt-2">
             Predicted probability &gt; 70% of dropping out
           </span>
         </div>
 
         {/* KPI 3: Average Dwell Duration */}
-        <div className="analytics-card p-5 rounded-xl border border-white/10 bg-[#0c0c0e] hover:border-white/20 transition-all">
-          <span className="text-[11px] uppercase tracking-widest text-white/40 font-mono">
+        <div className="analytics-card p-5 rounded-xl border border-white/[0.08] bg-transparent hover:border-white/20 transition-all">
+          <span className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">
             Avg Session Dwell Time
           </span>
           <div className="flex items-baseline gap-2 mt-2">
-            <span className="text-3xl font-black text-white font-mono">
+            <span className="font-display text-3xl font-bold text-white tabular-nums">
               {analytics?.average_dwell_minutes ?? '--'}
             </span>
-            <span className="text-xs text-white/60 font-mono">
-              Minutes
-            </span>
+            <span className="text-xs font-medium text-neutral-300">Minutes</span>
           </div>
-          <span className="text-xs text-white/40 block mt-2">
-            Physical check-in to checkout duration
+          <span className="text-xs text-neutral-400 block mt-2">
+            {analytics?.period_label ?? dateFilter.label} physical check-in to checkout
           </span>
         </div>
 
         {/* KPI 4: Peak Hours */}
-        <div className="analytics-card p-5 rounded-xl border border-white/10 bg-[#0c0c0e] hover:border-white/20 transition-all">
-          <span className="text-[11px] uppercase tracking-widest text-white/40 font-mono">
+        <div className="analytics-card p-5 rounded-xl border border-white/[0.08] bg-transparent hover:border-white/20 transition-all">
+          <span className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">
             Peak Facility Density
           </span>
           <div className="flex items-baseline gap-2 mt-2">
-            <span className="text-2xl font-black text-amber-400 font-mono">
-              {analytics?.peak_hour ?? '6:00 PM'}
+            <span className="font-display text-2xl font-bold text-amber-400 tabular-nums">
+              {analytics?.peak_hour ?? 'N/A'}
             </span>
           </div>
-          <span className="text-xs text-white/40 block mt-2">
-            Monthly visits: {analytics?.total_visits_this_month ?? 0} ({analytics?.attendance_growth_pct ?? 0}% growth)
+          <span className="text-xs text-neutral-400 block mt-2 tabular-nums">
+            Period visits: {analytics?.total_visits_this_month ?? 0} (
+            {analytics?.attendance_growth_pct ?? 0}% vs prior)
           </span>
         </div>
       </div>
@@ -335,18 +453,18 @@ export function ManageAnalyticsPage() {
       {/* Visual Graphs: Peak Density & Risk Breakdown */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Hourly Check-In Density Bar Chart */}
-        <div className="analytics-card lg:col-span-2 p-6 rounded-xl border border-white/10 bg-[#0c0c0e] flex flex-col justify-between">
-          <div className="flex items-center justify-between border-b border-white/5 pb-4 mb-4">
+        <div className="analytics-card lg:col-span-2 p-6 rounded-xl border border-white/[0.08] bg-transparent flex flex-col justify-between">
+          <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-4">
             <div>
-              <span className="text-[11px] uppercase tracking-widest text-white/40 font-mono">
-                Facility Traffic Pattern
+              <span className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">
+                Facility Traffic Pattern ({analytics?.period_label ?? dateFilter.label})
               </span>
-              <h3 className="text-base font-bold text-white uppercase tracking-tight mt-0.5">
+              <h3 className="text-base font-bold text-white mt-0.5">
                 Hourly Check-in Distribution (6 AM – 9 PM)
               </h3>
             </div>
-            <span className="text-xs text-white/40 font-mono">
-              Peak: <strong className="text-white">{analytics?.peak_hour}</strong>
+            <span className="text-xs text-neutral-400">
+              Peak: <strong className="text-white">{analytics?.peak_hour ?? 'N/A'}</strong>
             </span>
           </div>
 
@@ -354,9 +472,8 @@ export function ManageAnalyticsPage() {
           <div className="h-48 w-full pt-4 flex flex-col justify-end">
             <div className="h-36 w-full flex items-end gap-1.5 sm:gap-2">
               {analytics?.hourly_distribution.map((item) => {
-                const heightPct = item.count > 0
-                  ? Math.max(12, Math.round((item.count / maxHourlyCount) * 100))
-                  : 4
+                const heightPct =
+                  item.count > 0 ? Math.max(12, Math.round((item.count / maxHourlyCount) * 100)) : 4
                 const isPeak = item.count === maxHourlyCount && item.count > 0
                 return (
                   <div
@@ -364,8 +481,10 @@ export function ManageAnalyticsPage() {
                     className="flex-1 h-full flex flex-col justify-end items-center group relative cursor-pointer"
                   >
                     {/* Tooltip */}
-                    <div className="opacity-0 group-hover:opacity-100 transition-all duration-150 absolute -top-8 bg-zinc-900 border border-white/20 text-white text-[10px] font-mono px-2 py-0.5 rounded shadow-lg pointer-events-none z-20 whitespace-nowrap">
-                      <span className="text-white/60">{item.hour_label}:</span> <strong className="text-red-400">{item.count}</strong> check-in{item.count !== 1 ? 's' : ''}
+                    <div className="opacity-0 group-hover:opacity-100 transition-all duration-150 absolute -top-8 bg-background border border-white/20 text-white text-xs px-2 py-0.5 rounded shadow-lg pointer-events-none z-20 whitespace-nowrap">
+                      <span className="text-neutral-300">{item.hour_label}:</span>{' '}
+                      <strong className="text-red-400 tabular-nums">{item.count}</strong>{' '}
+                      check-in{item.count !== 1 ? 's' : ''}
                     </div>
 
                     {/* Bar */}
@@ -373,10 +492,10 @@ export function ManageAnalyticsPage() {
                       style={{ height: `${heightPct}%` }}
                       className={`w-full rounded-t transition-all duration-300 ${
                         isPeak
-                          ? 'bg-red-500 shadow-[0_0_14px_rgba(239,68,68,0.7)]'
+                          ? 'bg-red shadow-[0_0_14px_rgba(229,9,19,0.65)]'
                           : item.count > 0
-                          ? 'bg-white/25 group-hover:bg-red-500/80'
-                          : 'bg-white/5 group-hover:bg-white/10'
+                            ? 'bg-white/30 group-hover:bg-red/80'
+                            : 'bg-white/10 group-hover:bg-white/20'
                       }`}
                     />
                   </div>
@@ -385,10 +504,10 @@ export function ManageAnalyticsPage() {
             </div>
 
             {/* X-Axis Labels */}
-            <div className="w-full flex items-center gap-1.5 sm:gap-2 mt-2 pt-2 border-t border-white/5">
+            <div className="w-full flex items-center gap-1.5 sm:gap-2 mt-2 pt-2 border-t border-white/10">
               {analytics?.hourly_distribution.map((item) => (
                 <div key={item.hour} className="flex-1 text-center">
-                  <span className="text-[10px] font-mono text-white/40 block truncate">
+                  <span className="text-[11px] text-neutral-400 block truncate">
                     {item.hour % 2 === 0 ? item.hour_label.replace(' ', '') : ''}
                   </span>
                 </div>
@@ -398,15 +517,15 @@ export function ManageAnalyticsPage() {
         </div>
 
         {/* Churn Risk Ratio Breakdown Card */}
-        <div className="analytics-card p-6 rounded-xl border border-white/10 bg-[#0c0c0e] flex flex-col justify-between">
+        <div className="analytics-card p-6 rounded-xl border border-white/[0.08] bg-transparent flex flex-col justify-between">
           <div>
-            <span className="text-[11px] uppercase tracking-widest text-white/40 font-mono">
+            <span className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">
               XGBoost Classification
             </span>
-            <h3 className="text-base font-bold text-white uppercase tracking-tight mt-0.5">
+            <h3 className="text-base font-bold text-white mt-0.5">
               Member Risk Distribution
             </h3>
-            <p className="text-xs text-white/40 mt-1">
+            <p className="text-xs text-neutral-400 mt-1">
               Active members segmented by churn vulnerability index.
             </p>
           </div>
@@ -414,14 +533,16 @@ export function ManageAnalyticsPage() {
           <div className="space-y-4 my-6">
             {/* Low Risk */}
             <div>
-              <div className="flex justify-between text-xs font-mono mb-1.5">
+              <div className="flex justify-between text-xs mb-1.5">
                 <span className="text-emerald-400 font-semibold flex items-center gap-1.5">
                   <span className="w-2 h-2 rounded-full bg-emerald-400" />
                   Low Risk (&le; 40%)
                 </span>
-                <span className="text-white font-bold">{churn?.low_risk_count ?? 0}</span>
+                <span className="text-white font-bold tabular-nums">
+                  {churn?.low_risk_count ?? 0}
+                </span>
               </div>
-              <div className="h-2 w-full rounded-full bg-white/5 overflow-hidden">
+              <div className="h-2 w-full rounded-full bg-white/10 overflow-hidden">
                 <div
                   style={{
                     width: `${
@@ -437,14 +558,16 @@ export function ManageAnalyticsPage() {
 
             {/* Medium Risk */}
             <div>
-              <div className="flex justify-between text-xs font-mono mb-1.5">
+              <div className="flex justify-between text-xs mb-1.5">
                 <span className="text-amber-400 font-semibold flex items-center gap-1.5">
                   <span className="w-2 h-2 rounded-full bg-amber-400" />
                   Medium Risk (40%–70%)
                 </span>
-                <span className="text-white font-bold">{churn?.medium_risk_count ?? 0}</span>
+                <span className="text-white font-bold tabular-nums">
+                  {churn?.medium_risk_count ?? 0}
+                </span>
               </div>
-              <div className="h-2 w-full rounded-full bg-white/5 overflow-hidden">
+              <div className="h-2 w-full rounded-full bg-white/10 overflow-hidden">
                 <div
                   style={{
                     width: `${
@@ -460,14 +583,16 @@ export function ManageAnalyticsPage() {
 
             {/* High Risk */}
             <div>
-              <div className="flex justify-between text-xs font-mono mb-1.5">
+              <div className="flex justify-between text-xs mb-1.5">
                 <span className="text-red-400 font-semibold flex items-center gap-1.5">
                   <span className="w-2 h-2 rounded-full bg-red-400" />
                   High Risk (&gt; 70%)
                 </span>
-                <span className="text-white font-bold">{churn?.high_risk_count ?? 0}</span>
+                <span className="text-white font-bold tabular-nums">
+                  {churn?.high_risk_count ?? 0}
+                </span>
               </div>
-              <div className="h-2 w-full rounded-full bg-white/5 overflow-hidden">
+              <div className="h-2 w-full rounded-full bg-white/10 overflow-hidden">
                 <div
                   style={{
                     width: `${
@@ -476,15 +601,19 @@ export function ManageAnalyticsPage() {
                         : 0
                     }%`,
                   }}
-                  className="h-full bg-red-500 rounded-full"
+                  className="h-full bg-red rounded-full"
                 />
               </div>
             </div>
           </div>
 
-          <div className="pt-3 border-t border-white/5 text-[11px] text-white/40 font-mono flex justify-between">
-            <span>Model: <strong>XGBoost v1.0</strong></span>
-            <span>Eval: <strong>LogLoss</strong></span>
+          <div className="pt-3 border-t border-white/10 text-xs text-neutral-400 flex justify-between">
+            <span>
+              Model: <strong className="text-neutral-200">XGBoost v1.0</strong>
+            </span>
+            <span>
+              Eval: <strong className="text-neutral-200">LogLoss</strong>
+            </span>
           </div>
         </div>
       </div>
@@ -493,10 +622,7 @@ export function ManageAnalyticsPage() {
       <div className="analytics-card space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <span className="text-[11px] uppercase tracking-widest text-white/40 font-mono">
-              Actionable Intelligence
-            </span>
-            <h2 className="text-xl font-bold uppercase tracking-tight text-white mt-0.5">
+            <h2 className="font-display text-xl font-bold uppercase tracking-tight text-white">
               Member Churn Risk Roster
             </h2>
           </div>
@@ -504,15 +630,16 @@ export function ManageAnalyticsPage() {
           {/* Filters & Search */}
           <div className="flex flex-wrap items-center gap-3">
             {/* Risk Tier Tabs */}
-            <div className="flex rounded-lg border border-white/10 bg-white/5 p-1 text-xs font-mono">
+            <div className="flex rounded-xl border border-white/[0.08] bg-transparent p-1 text-xs font-semibold">
               {(['ALL', 'HIGH', 'MEDIUM', 'LOW'] as const).map((tier) => (
                 <button
                   key={tier}
+                  type="button"
                   onClick={() => setRiskFilter(tier)}
-                  className={`px-3 py-1 rounded-md transition-all ${
+                  className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
                     riskFilter === tier
-                      ? 'bg-white text-black font-semibold'
-                      : 'text-white/50 hover:text-white'
+                      ? 'bg-red text-white shadow-sm'
+                      : 'text-neutral-300 hover:text-white'
                   }`}
                 >
                   {tier}
@@ -527,10 +654,10 @@ export function ManageAnalyticsPage() {
                 placeholder="Search athlete or code..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-56 px-3 py-1.5 pl-8 rounded-lg border border-white/10 bg-white/5 text-white placeholder-white/30 text-xs focus:outline-none focus:border-white/30 font-mono"
+                className="w-56 px-3 py-2 pl-8 rounded-lg border border-white/14 bg-surface text-white placeholder-neutral-500 text-xs focus:outline-none focus:border-red"
               />
               <svg
-                className="w-3.5 h-3.5 text-white/30 absolute left-2.5 top-2.5"
+                className="w-3.5 h-3.5 text-neutral-400 absolute left-2.5 top-2.5"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
@@ -547,161 +674,182 @@ export function ManageAnalyticsPage() {
         </div>
 
         {/* Table Container */}
-        <div className="rounded-xl border border-white/10 bg-[#0c0c0e] overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-white/10 bg-white/[0.02] text-white/40 uppercase font-mono tracking-wider text-[11px]">
-                  <th className="py-3 px-4 font-semibold">Athlete</th>
-                  <th className="py-3 px-4 font-semibold">Plan</th>
-                  <th className="py-3 px-4 font-semibold">Recency</th>
-                  <th className="py-3 px-4 font-semibold">Velocity</th>
-                  <th className="py-3 px-4 font-semibold">Risk Probability</th>
-                  <th className="py-3 px-4 font-semibold">Risk Tier</th>
-                  <th className="py-3 px-4 font-semibold">Key Contributing Signals</th>
-                  <th className="py-3 px-4 font-semibold text-right">Diagnosis</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/5">
+        <div className="bg-transparent border-0 rounded-none">
+          <CollapsibleTablePreview
+            rowCount={isLoading ? 0 : filteredMembers.length}
+            itemLabel="athletes"
+            collapsedMaxHeight={360}
+          >
+            <Table className="text-xs">
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="!pl-4 !pr-2">Athlete</TableHead>
+                  <TableHead className="!px-2">Plan</TableHead>
+                  <TableHead className="!px-2">Recency</TableHead>
+                  <TableHead className="!px-2">Velocity</TableHead>
+                  <TableHead className="!px-2">Risk Prob.</TableHead>
+                  <TableHead className="!px-2">Risk Tier</TableHead>
+                  <TableHead className="!px-2">Key Signals</TableHead>
+                  <TableHead className="!pl-2 !pr-4 text-right">Diagnosis</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {isLoading ? (
-                  <tr>
-                    <td colSpan={8} className="py-12 text-center text-white/40 font-mono">
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell colSpan={8} className="py-12 text-center text-neutral-400">
                       Evaluating XGBoost inference vectors...
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ) : filteredMembers.length === 0 ? (
-                  <tr>
-                    <td colSpan={8} className="py-12 text-center text-white/40 font-mono">
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell colSpan={8} className="py-12 text-center text-neutral-400">
                       No members matched current filter criteria.
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ) : (
-                  filteredMembers.map((m) => {
-                    const pct = Math.round(m.churn_probability * 100)
-                    return (
-                      <tr key={m.member_id} className="hover:bg-white/[0.02] transition-colors">
-                        {/* Athlete */}
-                        <td className="py-3.5 px-4 font-medium text-white">
-                          <div className="flex flex-col">
-                            <span className="font-semibold text-white/90">{m.full_name}</span>
-                            <span className="font-mono text-[10px] text-white/40">{m.member_code}</span>
-                          </div>
-                        </td>
-
-                        {/* Plan */}
-                        <td className="py-3.5 px-4 text-white/70">
-                          {m.active_plan_name ? (
-                            <span className="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-[10px] font-mono text-white/80">
-                              {m.active_plan_name}
-                            </span>
-                          ) : (
-                            <span className="text-white/30 text-[11px] font-mono">No Active Plan</span>
-                          )}
-                        </td>
-
-                        {/* Recency */}
-                        <td className="py-3.5 px-4 font-mono text-white/70">
-                          {m.days_since_last_checkin === 0 ? (
-                            <span className="text-emerald-400">Today</span>
-                          ) : (
-                            <span>{m.days_since_last_checkin}d ago</span>
-                          )}
-                        </td>
-
-                        {/* Weekly Frequency */}
-                        <td className="py-3.5 px-4 font-mono text-white/70">
-                          {m.visit_frequency_weekly}x/wk
-                        </td>
-
-                        {/* Probability Bar */}
-                        <td className="py-3.5 px-4 font-mono">
-                          <div className="w-28 space-y-1">
-                            <div className="flex justify-between text-[10px]">
-                              <span className={pct >= 70 ? 'text-red-400 font-bold' : pct >= 40 ? 'text-amber-400 font-bold' : 'text-emerald-400'}>
-                                {pct}%
+                  <AnimatePresence initial={false}>
+                    {filteredMembers.map((m, idx) => {
+                      const pct = Math.round(m.churn_probability * 100)
+                      return (
+                        <AnimatedTableRow
+                          key={m.member_id}
+                          index={idx}
+                        >
+                          {/* Athlete */}
+                          <TableCell className="!py-3.5 !pl-4 !pr-2 font-medium text-white">
+                            <div className="flex flex-col">
+                              <span className="font-semibold text-white">{m.full_name}</span>
+                              <span className="text-[11px] text-neutral-400 tabular-nums">
+                                {m.member_code}
                               </span>
                             </div>
-                            <div className="h-1.5 w-full bg-white/10 rounded-full overflow-hidden">
-                              <div
-                                style={{ width: `${pct}%` }}
-                                className={`h-full rounded-full ${
-                                  pct >= 70
-                                    ? 'bg-red-500'
-                                    : pct >= 40
-                                    ? 'bg-amber-400'
-                                    : 'bg-emerald-500'
-                                }`}
-                              />
-                            </div>
-                          </div>
-                        </td>
+                          </TableCell>
 
-                        {/* Tier Badge */}
-                        <td className="py-3.5 px-4">
-                          <span
-                            className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase tracking-wider ${
-                              m.risk_tier === 'HIGH'
-                                ? 'bg-red-500/15 text-red-400 border border-red-500/30'
-                                : m.risk_tier === 'MEDIUM'
-                                ? 'bg-amber-500/15 text-amber-400 border border-amber-500/30'
-                                : 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
-                            }`}
-                          >
-                            {m.risk_tier}
-                          </span>
-                        </td>
+                          {/* Plan */}
+                          <TableCell className="!py-3.5 !px-2 text-neutral-200 whitespace-nowrap">
+                            {m.active_plan_name ? (
+                              <span className="px-2 py-0.5 rounded bg-background border border-white/10 text-[11px] text-neutral-200">
+                                {m.active_plan_name}
+                              </span>
+                            ) : (
+                              <span className="text-neutral-500 text-xs">No Active Plan</span>
+                            )}
+                          </TableCell>
 
-                        {/* Risk Factors */}
-                        <td className="py-3.5 px-4 max-w-sm">
-                          <div className="flex flex-col gap-1">
-                            {m.top_risk_factors.slice(0, 2).map((factor, idx) => (
-                              <div
-                                key={idx}
-                                className="inline-flex items-center gap-1.5 text-[11px] text-white/60 font-mono"
-                                title={factor}
-                              >
+                          {/* Recency */}
+                          <TableCell className="!py-3.5 !px-2 text-neutral-200 tabular-nums whitespace-nowrap">
+                            {m.days_since_last_checkin === 0 ? (
+                              <span className="text-emerald-400 font-medium">Today</span>
+                            ) : (
+                              <span>{m.days_since_last_checkin}d ago</span>
+                            )}
+                          </TableCell>
+
+                          {/* Weekly Frequency */}
+                          <TableCell className="!py-3.5 !px-2 text-neutral-200 tabular-nums whitespace-nowrap">
+                            {m.visit_frequency_weekly}x/wk
+                          </TableCell>
+
+                          {/* Probability Bar */}
+                          <TableCell className="!py-3.5 !px-2 tabular-nums">
+                            <div className="w-20 space-y-1">
+                              <div className="flex justify-between text-[11px]">
                                 <span
-                                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                                    m.risk_tier === 'HIGH'
-                                      ? 'bg-red-400'
-                                      : m.risk_tier === 'MEDIUM'
-                                      ? 'bg-amber-400'
-                                      : 'bg-emerald-400'
+                                  className={
+                                    pct >= 70
+                                      ? 'text-red-400 font-bold'
+                                      : pct >= 40
+                                        ? 'text-amber-400 font-bold'
+                                        : 'text-emerald-400 font-semibold'
+                                  }
+                                >
+                                  {pct}%
+                                </span>
+                              </div>
+                              <div className="h-1.5 w-full bg-white/10 rounded-full overflow-hidden">
+                                <div
+                                  style={{ width: `${pct}%` }}
+                                  className={`h-full rounded-full ${
+                                    pct >= 70
+                                      ? 'bg-red'
+                                      : pct >= 40
+                                        ? 'bg-amber-400'
+                                        : 'bg-emerald-500'
                                   }`}
                                 />
-                                <span className="truncate max-w-[280px]">{factor}</span>
                               </div>
-                            ))}
-                          </div>
-                        </td>
+                            </div>
+                          </TableCell>
 
-                        {/* Action */}
-                        <td className="py-3.5 px-4 text-right">
-                          <div className="flex items-center justify-end gap-1.5">
-                            <button
-                              onClick={() => handleOpenDiagnosis(m.member_id, 'RETENTION')}
-                              className="px-2.5 py-1 rounded-lg border border-red/30 bg-red/10 hover:bg-red/20 text-red text-[11px] font-mono transition-all font-semibold flex items-center gap-1 cursor-pointer"
-                              title="Open AI Retention Playbook & Offers"
+                          {/* Tier Badge */}
+                          <TableCell className="!py-3.5 !px-2 whitespace-nowrap">
+                            <span
+                              className={`text-[11px] font-bold uppercase tracking-wider bg-transparent border-0 ${
+                                m.risk_tier === 'HIGH'
+                                  ? 'text-red-300'
+                                  : m.risk_tier === 'MEDIUM'
+                                    ? 'text-amber-300'
+                                    : 'text-emerald-300'
+                              }`}
                             >
-                              <span>AI Strategy</span>
-                              <span>&rarr;</span>
-                            </button>
-                            <button
-                              onClick={() => handleOpenDiagnosis(m.member_id, 'DIAGNOSIS')}
-                              className="px-2 py-1 rounded-lg border border-white/10 bg-white/5 hover:bg-white/15 text-white/70 hover:text-white text-[11px] font-mono transition-all cursor-pointer"
-                              title="View ML risk signals and feature vector"
-                            >
-                              Signals
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    )
-                  })
+                              {m.risk_tier}
+                            </span>
+                          </TableCell>
+
+                          {/* Risk Factors */}
+                          <TableCell className="!py-3.5 !px-2 max-w-[200px]">
+                            <div className="flex flex-col gap-1">
+                              {m.top_risk_factors.slice(0, 2).map((factor, fIdx) => (
+                                <div
+                                  key={fIdx}
+                                  className="inline-flex items-center gap-1.5 text-xs text-neutral-300"
+                                  title={factor}
+                                >
+                                  <span
+                                    className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                      m.risk_tier === 'HIGH'
+                                        ? 'bg-red-400'
+                                        : m.risk_tier === 'MEDIUM'
+                                          ? 'bg-amber-400'
+                                          : 'bg-emerald-400'
+                                    }`}
+                                  />
+                                  <span className="truncate max-w-[180px]">{factor}</span>
+                                </div>
+                              ))}
+                            </div>
+                          </TableCell>
+
+                          {/* Action */}
+                          <TableCell className="!py-3.5 !pl-2 !pr-4 text-right whitespace-nowrap">
+                            <div className="flex items-center justify-end gap-1">
+                              <button
+                                type="button"
+                                onClick={() => void handleOpenDiagnosis(m.member_id, 'RETENTION')}
+                                className="px-2 py-1 rounded-lg border border-red/35 bg-red/15 hover:bg-red hover:border-red text-white text-[11px] transition-all font-semibold flex items-center gap-1 cursor-pointer"
+                                title="Open AI Retention Playbook & Offers"
+                              >
+                                <span>AI Strategy</span>
+                                <span>&rarr;</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleOpenDiagnosis(m.member_id, 'DIAGNOSIS')}
+                                className="px-2 py-1 rounded-lg border border-white/15 bg-background hover:bg-white/10 text-neutral-200 hover:text-white text-[11px] font-semibold transition-all cursor-pointer"
+                                title="View ML risk signals and feature vector"
+                              >
+                                Signals
+                              </button>
+                            </div>
+                          </TableCell>
+                        </AnimatedTableRow>
+                      )
+                    })}
+                  </AnimatePresence>
                 )}
-              </tbody>
-            </table>
-          </div>
+              </TableBody>
+            </Table>
+          </CollapsibleTablePreview>
         </div>
       </div>
 

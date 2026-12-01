@@ -1,12 +1,30 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router-dom'
+import { AnimatePresence } from 'framer-motion'
 import gsap from 'gsap'
 import { useGSAP } from '@gsap/react'
 import { SEO } from '@/components/ui/SEO'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
+import { CollapsibleTablePreview } from '@/components/ui/CollapsibleTablePreview'
+import {
+  AnimatedTableRow,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/animated-table-rows'
 import { PaginationControls } from '@/components/ui/PaginationControls'
+import { DateRangeFilterBar } from '@/components/manage/DateRangeFilterBar'
+import { ReportExportButton } from '@/components/manage/ReportExportButton'
+import {
+  getAllTimeFilter,
+  toDateQueryParams,
+  type DateFilterValue,
+} from '@/components/manage/dateFilterUtils'
 import { useAuth } from '@/context/AuthContext'
 import { api } from '@/services/api'
 import type { Member, MemberStatus } from '@/types/auth'
@@ -46,6 +64,7 @@ export function ManageMembersPage() {
   const [error, setError] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
+  const [dateFilter, setDateFilter] = useState<DateFilterValue>(() => getAllTimeFilter())
   const [skip, setSkip] = useState(0)
   const [hasNext, setHasNext] = useState(false)
   const MEMBERS_PAGE_SIZE = 25
@@ -64,12 +83,21 @@ export function ManageMembersPage() {
   }, { scope: containerRef })
 
   const fetchMembers = useCallback(async () => {
+    if (
+      dateFilter.mode === 'custom' &&
+      (!dateFilter.startDate || !dateFilter.endDate || dateFilter.startDate > dateFilter.endDate)
+    ) {
+      return
+    }
     setLoading(true)
     setError(null)
     try {
+      const { start_date, end_date } = toDateQueryParams(dateFilter)
       const page = await api.getMembersPage({
         search: search || undefined,
         status: statusFilter || undefined,
+        start_date,
+        end_date,
         skip,
         limit: MEMBERS_PAGE_SIZE,
       })
@@ -80,7 +108,7 @@ export function ManageMembersPage() {
     } finally {
       setLoading(false)
     }
-  }, [search, statusFilter, skip])
+  }, [search, statusFilter, dateFilter, skip])
 
   // Debounced fetch on search/filter change
   useEffect(() => {
@@ -186,7 +214,6 @@ export function ManageMembersPage() {
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
           <div>
-            <p className="text-xs uppercase tracking-widest text-white/40 mb-1">Gym Management</p>
             <h1 className="font-display text-3xl md:text-4xl font-black uppercase tracking-tight text-white">
               Members
             </h1>
@@ -202,10 +229,26 @@ export function ManageMembersPage() {
             </Link>
           )}
         </div>
+        {/* Date Filter + Search + Status Filter */}
+        <DateRangeFilterBar
+          allowAll
+          value={dateFilter}
+          onChange={(next) => {
+            setDateFilter(next)
+            setSkip(0)
+          }}
+          rightSlot={
+            isAdmin ? (
+              <ReportExportButton reportType="members" dateFilter={dateFilter} />
+            ) : undefined
+          }
+          className="mb-4"
+        />
+
         {/* Search + Filter */}
         <div className="flex flex-col sm:flex-row gap-3 mb-6">
           <div className="relative flex-1">
-            <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/30" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
             <input
@@ -216,7 +259,7 @@ export function ManageMembersPage() {
                 setSearch(e.target.value)
                 setSkip(0)
               }}
-              className="w-full pl-10 pr-4 py-2.5 bg-surface border border-white/10 rounded-lg text-sm text-white placeholder-white/30 focus:outline-none focus:border-red/40 transition-colors"
+              className="w-full pl-10 pr-4 py-2.5 bg-surface border border-white/10 rounded-lg text-sm text-white placeholder-neutral-400 focus:outline-none focus:border-red/40 transition-colors"
             />
           </div>
           <select
@@ -252,154 +295,163 @@ export function ManageMembersPage() {
         )}
 
         {/* Table */}
-        <div className="border border-white/8 rounded-xl overflow-hidden bg-surface">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-surface-2 border-b border-white/8 text-xs uppercase tracking-wider text-white/40">
-                <tr>
-                  <th className="py-3 px-4">Member</th>
-                  <th className="py-3 px-4">Code</th>
-                  <th className="py-3 px-4">Contact</th>
-                  <th className="py-3 px-4">Plan</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4">Joined</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/5">
+        <div className="bg-transparent border-0 rounded-none">
+          <CollapsibleTablePreview
+            rowCount={loading ? 0 : members.length}
+            itemLabel="members"
+            collapsedMaxHeight={340}
+          >
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="!pl-4 !pr-2">Member</TableHead>
+                  <TableHead className="!px-2 whitespace-nowrap">Code</TableHead>
+                  <TableHead className="!px-2 whitespace-nowrap">Contact</TableHead>
+                  <TableHead className="!px-2">Plan</TableHead>
+                  <TableHead className="!px-2 whitespace-nowrap">Status</TableHead>
+                  <TableHead className="!px-2 whitespace-nowrap">Joined</TableHead>
+                  <TableHead className="!pl-2 !pr-4 text-right whitespace-nowrap">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {loading ? (
                   Array.from({ length: 5 }).map((_, i) => (
-                    <tr key={i} className="animate-pulse">
-                      <td className="py-4 px-4"><div className="h-4 bg-white/5 rounded w-32" /></td>
-                      <td className="py-4 px-4"><div className="h-4 bg-white/5 rounded w-20" /></td>
-                      <td className="py-4 px-4"><div className="h-4 bg-white/5 rounded w-28" /></td>
-                      <td className="py-4 px-4"><div className="h-4 bg-white/5 rounded w-20" /></td>
-                      <td className="py-4 px-4"><div className="h-4 bg-white/5 rounded w-16" /></td>
-                      <td className="py-4 px-4"><div className="h-4 bg-white/5 rounded w-20" /></td>
-                      <td className="py-4 px-4" />
-                    </tr>
+                    <TableRow key={i} className="animate-pulse hover:bg-transparent">
+                      <TableCell className="!py-3.5 !pl-4 !pr-2"><div className="h-4 bg-white/5 rounded w-32" /></TableCell>
+                      <TableCell className="!py-3.5 !px-2"><div className="h-4 bg-white/5 rounded w-20" /></TableCell>
+                      <TableCell className="!py-3.5 !px-2"><div className="h-4 bg-white/5 rounded w-24" /></TableCell>
+                      <TableCell className="!py-3.5 !px-2"><div className="h-4 bg-white/5 rounded w-16" /></TableCell>
+                      <TableCell className="!py-3.5 !px-2"><div className="h-4 bg-white/5 rounded w-16" /></TableCell>
+                      <TableCell className="!py-3.5 !px-2"><div className="h-4 bg-white/5 rounded w-20" /></TableCell>
+                      <TableCell className="!py-3.5 !pl-2 !pr-4" />
+                    </TableRow>
                   ))
                 ) : members.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="py-12 text-center text-white/40 text-sm">
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell colSpan={7} className="py-12 text-center text-neutral-400 text-sm">
                       No members found. {search ? 'Try a different search.' : ''}
-                    </td>
-                  </tr>
-                ) : members.map((member) => {
-                  const activePlan = getActiveMembership(member)
-                  const showNewBadge = isNewMemberBadgeVisible(member, seenMemberIds, nowMs)
-                  return (
-                    <tr
-                      key={member.id}
-                      onClick={() => handleOpenMemberProfile(member.id)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault()
-                          handleOpenMemberProfile(member.id)
-                        }
-                      }}
-                      tabIndex={0}
-                      role="link"
-                      aria-label={`Open profile for ${member.full_name}`}
-                      className="group cursor-pointer hover:bg-white/5 focus:bg-white/5 focus:outline-none transition-colors"
-                    >
-                      <td className="py-3 px-4">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-semibold text-white group-hover:text-red transition-colors">
-                            {member.full_name}
-                          </span>
-                          {showNewBadge && (
-                            <span className="px-1.5 py-0.5 rounded bg-red/15 border border-red/30 text-[10px] font-mono font-bold uppercase tracking-widest text-red leading-none">
-                              new
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-xs text-white/40">{member.email || 'No email'}</p>
-                      </td>
-                      <td className="py-3 px-4">
-                        <span className="font-mono text-xs text-red">{member.member_code}</span>
-                      </td>
-                      <td className="py-3 px-4 text-white/60 text-xs">
-                        {member.phone || '—'}
-                      </td>
-                      <td className="py-3 px-4">
-                        {activePlan ? (
-                          <span className="text-xs text-white/80">{activePlan.plan_name}</span>
-                        ) : (
-                          <span className="text-xs text-white/30">No plan</span>
-                        )}
-                      </td>
-                      <td className="py-3 px-4">
-                        <Badge variant={getStatusBadgeVariant(member.status)}>
-                          {member.status}
-                        </Badge>
-                      </td>
-                      <td className="py-3 px-4 text-white/40 text-xs font-mono">
-                        {new Date(member.joined_at).toLocaleDateString()}
-                      </td>
-                      <td className="py-3 px-4" onClick={(e) => e.stopPropagation()}>
-                        <div className="flex items-center justify-end gap-2">
-                          <button
-                            type="button"
-                            onClick={() => handleOpenMemberProfile(member.id)}
-                            className="px-3 py-1.5 text-xs text-white/60 hover:text-white border border-white/10 hover:border-white/30 rounded-lg transition-colors cursor-pointer"
-                          >
-                            View
-                          </button>
-
-                          {isAdmin && (
-                            <>
-                              {member.is_active ? (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setActionError(null)
-                                    setDeactivateTarget(member)
-                                  }}
-                                  className="px-2.5 py-1.5 text-xs text-amber-400/80 hover:text-amber-300 border border-amber-500/20 hover:border-amber-500/40 rounded-lg transition-colors cursor-pointer flex items-center gap-1"
-                                  title="Deactivate Member"
-                                >
-                                  <UserX className="w-3.5 h-3.5" />
-                                  <span>Deactivate</span>
-                                </button>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setActionError(null)
-                                    setReactivateTarget(member)
-                                  }}
-                                  className="px-2.5 py-1.5 text-xs text-emerald-400 hover:text-emerald-300 border border-emerald-500/20 hover:border-emerald-500/40 rounded-lg transition-colors cursor-pointer flex items-center gap-1"
-                                  title="Reactivate Member"
-                                >
-                                  <UserCheck className="w-3.5 h-3.5" />
-                                  <span>Reactivate</span>
-                                </button>
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  <AnimatePresence initial={false}>
+                    {members.map((member, idx) => {
+                      const activePlan = getActiveMembership(member)
+                      const showNewBadge = isNewMemberBadgeVisible(member, seenMemberIds, nowMs)
+                      return (
+                        <AnimatedTableRow
+                          key={member.id}
+                          index={idx}
+                          onClick={() => handleOpenMemberProfile(member.id)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault()
+                              handleOpenMemberProfile(member.id)
+                            }
+                          }}
+                          tabIndex={0}
+                          role="link"
+                          aria-label={`Open profile for ${member.full_name}`}
+                          className="group cursor-pointer focus:bg-white/[0.04] focus:outline-none"
+                        >
+                          <TableCell className="!py-3.5 !pl-4 !pr-2 min-w-0 max-w-[195px]">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-semibold text-white group-hover:text-red transition-colors">
+                                {member.full_name}
+                              </span>
+                              {showNewBadge && (
+                                <span className="text-[10px] font-bold uppercase tracking-widest text-red bg-transparent border-0 leading-none">
+                                  new
+                                </span>
                               )}
-
+                            </div>
+                            <p className="text-xs text-neutral-400 truncate">{member.email || 'No email'}</p>
+                          </TableCell>
+                          <TableCell className="!py-3.5 !px-2 whitespace-nowrap">
+                            <span className="font-mono text-xs text-red">{member.member_code}</span>
+                          </TableCell>
+                          <TableCell className="!py-3.5 !px-2 text-white/60 text-xs whitespace-nowrap">
+                            {member.phone || '—'}
+                          </TableCell>
+                          <TableCell className="!py-3.5 !px-2 whitespace-nowrap">
+                            {activePlan ? (
+                              <span className="text-xs text-white/80">{activePlan.plan_name}</span>
+                            ) : (
+                              <span className="text-xs text-neutral-400">No plan</span>
+                            )}
+                          </TableCell>
+                          <TableCell className="!py-3.5 !px-2 whitespace-nowrap">
+                            <Badge variant={getStatusBadgeVariant(member.status)}>
+                              {member.status}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="!py-3.5 !px-2 text-neutral-400 text-xs whitespace-nowrap">
+                            {new Date(member.joined_at).toLocaleDateString()}
+                          </TableCell>
+                          <TableCell className="!py-3.5 !pl-2 !pr-4 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                            <div className="flex items-center justify-end gap-1">
                               <button
                                 type="button"
-                                onClick={() => {
-                                  setActionError(null)
-                                  setDeleteTarget(member)
-                                }}
-                                className="p-1.5 text-red/60 hover:text-red border border-red/10 hover:border-red/30 rounded-lg transition-colors cursor-pointer"
-                                title="Delete Member"
-                                aria-label="Delete member"
+                                onClick={() => handleOpenMemberProfile(member.id)}
+                                className="px-2 py-1 text-xs text-white/60 hover:text-white border border-white/10 hover:border-white/30 rounded-lg transition-colors cursor-pointer"
                               >
-                                <Trash2 className="w-3.5 h-3.5" />
+                                View
                               </button>
-                            </>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-          <div className="px-4 pb-4">
+
+                              {isAdmin && (
+                                <>
+                                  {member.is_active ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setActionError(null)
+                                        setDeactivateTarget(member)
+                                      }}
+                                      className="px-2 py-1 text-xs text-amber-400/80 hover:text-amber-300 border border-amber-500/20 hover:border-amber-500/40 rounded-lg transition-colors cursor-pointer flex items-center gap-1"
+                                      title="Deactivate Member"
+                                    >
+                                      <UserX className="w-3.5 h-3.5" />
+                                      <span>Deactivate</span>
+                                    </button>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setActionError(null)
+                                        setReactivateTarget(member)
+                                      }}
+                                      className="px-2 py-1 text-xs text-emerald-400 hover:text-emerald-300 border border-emerald-500/20 hover:border-emerald-500/40 rounded-lg transition-colors cursor-pointer flex items-center gap-1"
+                                      title="Reactivate Member"
+                                    >
+                                      <UserCheck className="w-3.5 h-3.5" />
+                                      <span>Reactivate</span>
+                                    </button>
+                                  )}
+
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setActionError(null)
+                                      setDeleteTarget(member)
+                                    }}
+                                    className="p-1.5 text-red/60 hover:text-red border border-red/10 hover:border-red/30 rounded-lg transition-colors cursor-pointer"
+                                    title="Delete Member"
+                                    aria-label="Delete member"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          </TableCell>
+                        </AnimatedTableRow>
+                      )
+                    })}
+                  </AnimatePresence>
+                )}
+              </TableBody>
+            </Table>
+          </CollapsibleTablePreview>
+          <div className="px-4 py-3 border-t border-white/[0.08]">
             <PaginationControls
               skip={skip}
               limit={MEMBERS_PAGE_SIZE}
@@ -423,7 +475,7 @@ export function ManageMembersPage() {
               aria-modal="true"
             >
               <div
-                className="relative w-full max-w-md rounded-2xl border border-amber-500/30 bg-[#121214] p-6 shadow-2xl space-y-5"
+                className="portal-overlay relative w-full max-w-md rounded-2xl border border-amber-500/30 bg-surface p-6 shadow-2xl space-y-5"
                 onClick={(e) => e.stopPropagation()}
               >
                 <div className="flex items-start justify-between gap-3">
@@ -435,7 +487,7 @@ export function ManageMembersPage() {
                       <h3 className="text-base font-bold text-white uppercase tracking-tight">
                         Deactivate Member
                       </h3>
-                      <p className="text-xs text-white/40 font-mono">
+                      <p className="text-xs text-neutral-400">
                         CODE: {deactivateTarget.member_code}
                       </p>
                     </div>
@@ -444,7 +496,7 @@ export function ManageMembersPage() {
                     type="button"
                     onClick={() => setDeactivateTarget(null)}
                     disabled={isActionLoading}
-                    className="text-white/40 hover:text-white p-1 rounded-lg transition-colors cursor-pointer"
+                    className="text-neutral-400 hover:text-white p-1 rounded-lg transition-colors cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -500,7 +552,7 @@ export function ManageMembersPage() {
               aria-modal="true"
             >
               <div
-                className="relative w-full max-w-md rounded-2xl border border-emerald-500/30 bg-[#121214] p-6 shadow-2xl space-y-5"
+                className="portal-overlay relative w-full max-w-md rounded-2xl border border-emerald-500/30 bg-surface p-6 shadow-2xl space-y-5"
                 onClick={(e) => e.stopPropagation()}
               >
                 <div className="flex items-start justify-between gap-3">
@@ -512,7 +564,7 @@ export function ManageMembersPage() {
                       <h3 className="text-base font-bold text-white uppercase tracking-tight">
                         Reactivate Member
                       </h3>
-                      <p className="text-xs text-white/40 font-mono">
+                      <p className="text-xs text-neutral-400">
                         CODE: {reactivateTarget.member_code}
                       </p>
                     </div>
@@ -521,7 +573,7 @@ export function ManageMembersPage() {
                     type="button"
                     onClick={() => setReactivateTarget(null)}
                     disabled={isActionLoading}
-                    className="text-white/40 hover:text-white p-1 rounded-lg transition-colors cursor-pointer"
+                    className="text-neutral-400 hover:text-white p-1 rounded-lg transition-colors cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -577,7 +629,7 @@ export function ManageMembersPage() {
               aria-modal="true"
             >
               <div
-                className="relative w-full max-w-md rounded-2xl border border-red/40 bg-[#121214] p-6 shadow-2xl space-y-5"
+                className="portal-overlay relative w-full max-w-md rounded-2xl border border-red/40 bg-surface p-6 shadow-2xl space-y-5"
                 onClick={(e) => e.stopPropagation()}
               >
                 <div className="flex items-start justify-between gap-3">
@@ -589,7 +641,7 @@ export function ManageMembersPage() {
                       <h3 className="text-base font-bold text-white uppercase tracking-tight">
                         Delete Member
                       </h3>
-                      <p className="text-xs text-white/40 font-mono">
+                      <p className="text-xs text-neutral-400">
                         CODE: {deleteTarget.member_code}
                       </p>
                     </div>
@@ -598,7 +650,7 @@ export function ManageMembersPage() {
                     type="button"
                     onClick={() => setDeleteTarget(null)}
                     disabled={isActionLoading}
-                    className="text-white/40 hover:text-white p-1 rounded-lg transition-colors cursor-pointer"
+                    className="text-neutral-400 hover:text-white p-1 rounded-lg transition-colors cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -658,10 +710,10 @@ export function ManageMembersPage() {
                 className="mb-8 h-12 w-auto object-contain"
               />
               <QuarterRing className="h-14 w-14 text-red" />
-              <p className="mt-6 text-sm uppercase tracking-[0.25em] font-mono text-white/80 font-bold">
+              <p className="mt-6 text-sm uppercase tracking-[0.25em] text-white/80 font-bold">
                 {actionLoadingText}
               </p>
-              <p className="mt-2 text-xs font-mono text-white/40">
+              <p className="mt-2 text-xs text-neutral-400">
                 Updating member records in database...
               </p>
             </div>,

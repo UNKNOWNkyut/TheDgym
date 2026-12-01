@@ -106,7 +106,7 @@ export function TrainerSessionNoteModal({
         <div className="flex items-center justify-between pb-3 border-b border-zinc-800">
           <div className="flex items-center gap-2">
             <Dumbbell className="w-5 h-5 text-red" />
-            <h3 className="font-bold text-base uppercase text-white font-mono">
+            <h3 className="font-bold text-base uppercase text-white">
               Coach Session Notes Logger
             </h3>
           </div>
@@ -121,13 +121,13 @@ export function TrainerSessionNoteModal({
 
         {loggableSessions.length === 0 ? (
           <div className="p-5 rounded-xl border border-zinc-800 bg-zinc-900/50 text-center space-y-3">
-            <p className="text-xs font-mono text-zinc-300">
+            <p className="text-xs text-zinc-300">
               You do not have any assigned PT sessions to attach workout notes to yet.
             </p>
             <Link
               to="/manage/pt-sessions"
               onClick={onClose}
-              className="inline-block px-4 py-2 rounded-lg bg-red hover:bg-red-hover text-white text-xs font-mono uppercase tracking-wider"
+              className="inline-block px-4 py-2 rounded-lg bg-red hover:bg-red-hover text-white text-xs uppercase tracking-wider"
             >
               Go to PT Schedule
             </Link>
@@ -137,7 +137,7 @@ export function TrainerSessionNoteModal({
             {loggerError && (
               <div
                 role="alert"
-                className="px-3.5 py-2.5 rounded-lg border border-red/30 bg-red/10 text-red-200 text-xs font-mono"
+                className="px-3.5 py-2.5 rounded-lg border border-red/30 bg-red/10 text-red-200 text-xs"
               >
                 {loggerError}
               </div>
@@ -146,7 +146,7 @@ export function TrainerSessionNoteModal({
             <div>
               <label
                 htmlFor="logger-session-select"
-                className="block text-xs uppercase font-mono text-zinc-400 mb-1"
+                className="block text-xs uppercase text-zinc-400 mb-1"
               >
                 Assigned PT Session
               </label>
@@ -175,7 +175,7 @@ export function TrainerSessionNoteModal({
             <div>
               <label
                 htmlFor="logger-exercise"
-                className="block text-xs uppercase font-mono text-zinc-400 mb-1"
+                className="block text-xs uppercase text-zinc-400 mb-1"
               >
                 Key Exercise / Focus (optional)
               </label>
@@ -193,7 +193,7 @@ export function TrainerSessionNoteModal({
               <div>
                 <label
                   htmlFor="logger-weight"
-                  className="block text-xs uppercase font-mono text-zinc-400 mb-1"
+                  className="block text-xs uppercase text-zinc-400 mb-1"
                 >
                   Weight (kg)
                 </label>
@@ -210,7 +210,7 @@ export function TrainerSessionNoteModal({
               <div>
                 <label
                   htmlFor="logger-reps"
-                  className="block text-xs uppercase font-mono text-zinc-400 mb-1"
+                  className="block text-xs uppercase text-zinc-400 mb-1"
                 >
                   Reps
                 </label>
@@ -226,7 +226,7 @@ export function TrainerSessionNoteModal({
               <div>
                 <label
                   htmlFor="logger-rpe"
-                  className="block text-xs uppercase font-mono text-zinc-400 mb-1"
+                  className="block text-xs uppercase text-zinc-400 mb-1"
                 >
                   RPE (1–10)
                 </label>
@@ -244,7 +244,7 @@ export function TrainerSessionNoteModal({
             <div>
               <label
                 htmlFor="logger-notes"
-                className="block text-xs uppercase font-mono text-zinc-400 mb-1"
+                className="block text-xs uppercase text-zinc-400 mb-1"
               >
                 Coaching Notes (saved to session record)
               </label>
@@ -263,14 +263,14 @@ export function TrainerSessionNoteModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 text-xs font-mono transition-colors cursor-pointer"
+                className="px-4 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 text-xs transition-colors cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={isSavingLog}
-                className="px-4 py-2 rounded-lg bg-red hover:bg-red-hover text-white text-xs font-bold font-mono uppercase tracking-wider transition-colors shadow-md cursor-pointer disabled:opacity-60"
+                className="px-4 py-2 rounded-lg bg-red hover:bg-red-hover text-white text-xs font-bold uppercase tracking-wider transition-colors shadow-md cursor-pointer disabled:opacity-60"
               >
                 {isSavingLog ? 'Saving...' : 'Save Coach Notes'}
               </button>

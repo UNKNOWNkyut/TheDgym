@@ -1,6 +1,16 @@
 import { useState, useEffect, useRef } from 'react'
+import { AnimatePresence } from 'framer-motion'
 import gsap from 'gsap'
 import { useGSAP } from '@gsap/react'
+import {
+  AnimatedTableRow,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/animated-table-rows'
 import { SEO } from '@/components/ui/SEO'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -46,6 +56,7 @@ export function ManagePlansPage() {
         y: 16,
         duration: 0.4,
         ease: 'power2.out',
+        clearProps: 'transform,opacity',
       })
     },
     { scope: containerRef }
@@ -164,7 +175,6 @@ export function ManagePlansPage() {
       <div ref={containerRef} className="p-6 md:p-8 max-w-7xl mx-auto">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
           <div>
-            <p className="text-xs uppercase tracking-widest text-white/40 mb-1">Configuration</p>
             <h1 className="font-display text-3xl md:text-4xl font-black uppercase tracking-tight text-white">
               Membership Plans
             </h1>
@@ -186,82 +196,84 @@ export function ManagePlansPage() {
         )}
 
         {/* Plans Table */}
-        <div className="border border-white/8 rounded-xl overflow-hidden bg-surface">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-surface-2 border-b border-white/8 text-xs uppercase tracking-wider text-white/40">
-                <tr>
-                  <th className="py-3 px-4">Order</th>
-                  <th className="py-3 px-4">Plan Name</th>
-                  <th className="py-3 px-4">Duration</th>
-                  <th className="py-3 px-4">Price (PHP)</th>
-                  <th className="py-3 px-4">Status</th>
-                  {user?.role === 'admin' && <th className="py-3 px-4 text-right">Actions</th>}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/5">
-                {loading ? (
-                  Array.from({ length: 4 }).map((_, i) => (
-                    <tr key={i} className="animate-pulse">
-                      <td className="py-4 px-4"><div className="h-4 bg-white/5 rounded w-8" /></td>
-                      <td className="py-4 px-4"><div className="h-4 bg-white/5 rounded w-32" /></td>
-                      <td className="py-4 px-4"><div className="h-4 bg-white/5 rounded w-16" /></td>
-                      <td className="py-4 px-4"><div className="h-4 bg-white/5 rounded w-20" /></td>
-                      <td className="py-4 px-4"><div className="h-4 bg-white/5 rounded w-16" /></td>
-                      {user?.role === 'admin' && <td className="py-4 px-4" />}
-                    </tr>
-                  ))
-                ) : plans.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="py-12 text-center text-white/40 text-sm">
-                      No membership plans found.
-                    </td>
-                  </tr>
-                ) : (
-                  plans.map((p) => (
-                    <tr key={p.id} className="hover:bg-white/5 transition-colors">
-                      <td className="py-3 px-4 font-mono text-xs text-white/40">#{p.sort_order}</td>
-                      <td className="py-3 px-4">
+        <div className="bg-transparent border-0 rounded-none">
+          <Table>
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead>Order</TableHead>
+                <TableHead>Plan Name</TableHead>
+                <TableHead>Duration</TableHead>
+                <TableHead className="text-right">Price (PHP)</TableHead>
+                <TableHead>Status</TableHead>
+                {user?.role === 'admin' && <TableHead className="text-right">Actions</TableHead>}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {loading ? (
+                Array.from({ length: 4 }).map((_, i) => (
+                  <TableRow key={i} className="animate-pulse hover:bg-transparent">
+                    <TableCell><div className="h-4 bg-white/5 rounded w-8" /></TableCell>
+                    <TableCell><div className="h-4 bg-white/5 rounded w-32" /></TableCell>
+                    <TableCell><div className="h-4 bg-white/5 rounded w-16" /></TableCell>
+                    <TableCell><div className="h-4 bg-white/5 rounded w-20 ml-auto" /></TableCell>
+                    <TableCell><div className="h-4 bg-white/5 rounded w-16" /></TableCell>
+                    {user?.role === 'admin' && <TableCell />}
+                  </TableRow>
+                ))
+              ) : plans.length === 0 ? (
+                <TableRow className="hover:bg-transparent">
+                  <TableCell colSpan={user?.role === 'admin' ? 6 : 5} className="py-12 text-center text-neutral-400 text-sm">
+                    No membership plans found.
+                  </TableCell>
+                </TableRow>
+              ) : (
+                <AnimatePresence initial={false}>
+                  {plans.map((p, idx) => (
+                    <AnimatedTableRow key={p.id} index={idx}>
+                      <TableCell className="text-xs text-neutral-400 tabular-nums">#{p.sort_order}</TableCell>
+                      <TableCell>
                         <p className="font-semibold text-white">{p.name}</p>
-                        <p className="text-xs text-white/40 max-w-sm line-clamp-1">{p.description || '—'}</p>
-                      </td>
-                      <td className="py-3 px-4 text-white/70">
+                        <p className="text-xs text-neutral-400 max-w-sm line-clamp-1">{p.description || '—'}</p>
+                      </TableCell>
+                      <TableCell className="text-white/70 whitespace-nowrap">
                         {p.duration_days} day{p.duration_days !== 1 ? 's' : ''}
-                      </td>
-                      <td className="py-3 px-4 font-medium text-white">
+                      </TableCell>
+                      <TableCell className="text-right font-medium text-white whitespace-nowrap tabular-nums">
                         ₱{parseFloat(p.price_php).toLocaleString()}
-                      </td>
-                      <td className="py-3 px-4">
+                      </TableCell>
+                      <TableCell>
                         <Badge variant={p.is_active ? 'success' : 'default'} dot={p.is_active}>
                           {p.is_active ? 'Active' : 'Archived'}
                         </Badge>
-                      </td>
+                      </TableCell>
                       {user?.role === 'admin' && (
-                        <td className="py-3 px-4 text-right">
+                        <TableCell className="text-right">
                           <div className="flex items-center justify-end gap-2">
                             <button
+                              type="button"
                               onClick={() => handleOpenEdit(p)}
-                              className="px-3 py-1.5 text-xs text-white/60 hover:text-white border border-white/10 hover:border-white/30 rounded-lg transition-colors"
+                              className="px-3 py-1.5 text-xs text-white/60 hover:text-white border border-white/10 hover:border-white/30 rounded-lg transition-colors cursor-pointer"
                             >
                               Edit
                             </button>
                             {p.is_active && (
                               <button
+                                type="button"
                                 onClick={() => handleDeactivate(p.id)}
-                                className="px-3 py-1.5 text-xs text-red/60 hover:text-red border border-red/10 hover:border-red/30 rounded-lg transition-colors"
+                                className="px-3 py-1.5 text-xs text-red/60 hover:text-red border border-red/10 hover:border-red/30 rounded-lg transition-colors cursor-pointer"
                               >
                                 Archive
                               </button>
                             )}
                           </div>
-                        </td>
+                        </TableCell>
                       )}
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                    </AnimatedTableRow>
+                  ))}
+                </AnimatePresence>
+              )}
+            </TableBody>
+          </Table>
         </div>
       </div>
 
@@ -271,14 +283,13 @@ export function ManagePlansPage() {
           <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-surface p-6 sm:p-8 shadow-2xl relative">
             <div className="flex items-center justify-between pb-4 border-b border-white/8 mb-6">
               <div>
-                <p className="text-xs uppercase tracking-widest text-white/40">Tier Configuration</p>
-                <h3 className="font-display text-xl font-bold uppercase text-white mt-0.5">
+                <h3 className="font-display text-xl font-bold uppercase text-white">
                   {editingPlan ? 'Edit Membership Plan' : 'Create New Plan'}
                 </h3>
               </div>
               <button
                 onClick={() => setShowModal(false)}
-                className="p-1 rounded-lg text-white/40 hover:text-white hover:bg-white/5 transition-colors"
+                className="p-1 rounded-lg text-neutral-400 hover:text-white hover:bg-white/5 transition-colors"
               >
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -355,7 +366,7 @@ export function ManagePlansPage() {
                   placeholder="Plan features, access rules..."
                   value={form.description}
                   onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
-                  className="w-full px-3 py-2.5 bg-surface-2 border border-white/10 rounded-lg text-sm text-white placeholder-white/30 focus:outline-none focus:border-red/40 transition-colors resize-none"
+                  className="w-full px-3 py-2.5 bg-surface-2 border border-white/10 rounded-lg text-sm text-white placeholder-neutral-400 focus:outline-none focus:border-red/40 transition-colors resize-none"
                 />
               </div>
 

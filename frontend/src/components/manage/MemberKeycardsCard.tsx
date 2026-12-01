@@ -37,12 +37,12 @@ const DEFAULT_CARD_LABEL = 'NFC Smart Keycard'
 function getStatusClasses(status: KeycardStatus): string {
   switch (status) {
     case 'active':
-      return 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30'
+      return 'text-emerald-400'
     case 'lost':
     case 'stolen':
-      return 'text-red bg-red/10 border-red/30'
+      return 'text-red'
     default:
-      return 'text-white/40 bg-white/5 border-white/10'
+      return 'text-neutral-400'
   }
 }
 
@@ -426,10 +426,10 @@ export function MemberKeycardsCard({
   const activeCard = keycards.find((c) => c.status === 'active') ?? null
 
   return (
-    <div className="mb-8 rounded-2xl border border-white/10 bg-surface p-6 space-y-5">
+    <div className="mb-8 rounded-2xl border border-white/[0.08] bg-transparent p-6 space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
-          <p className="text-xs uppercase tracking-widest text-white/40 font-mono flex items-center gap-2">
+          <p className="text-xs uppercase tracking-widest text-neutral-400 flex items-center gap-2">
             <CreditCard className="w-3.5 h-3.5 text-red" />
             <span>Smart Keycard Access (RFID / NFC)</span>
           </p>
@@ -444,7 +444,7 @@ export function MemberKeycardsCard({
           <button
             type="button"
             onClick={openPairModal}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-red hover:bg-red/85 text-white text-xs font-mono font-bold uppercase tracking-wider transition-all cursor-pointer shrink-0"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-red hover:bg-red/85 text-white text-xs font-bold uppercase tracking-wider transition-all cursor-pointer shrink-0"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>{activeCard ? 'Replace Keycard' : 'Pair Keycard'}</span>
@@ -453,7 +453,7 @@ export function MemberKeycardsCard({
       </div>
 
       {pairedSuccessMsg && (
-        <div className="p-3.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 flex items-center justify-between gap-3 text-xs font-mono text-emerald-300">
+        <div className="p-3.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 flex items-center justify-between gap-3 text-xs text-emerald-300">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
             <span>{pairedSuccessMsg}</span>
@@ -461,7 +461,7 @@ export function MemberKeycardsCard({
           <button
             type="button"
             onClick={() => setPairedSuccessMsg(null)}
-            className="text-white/40 hover:text-white cursor-pointer"
+            className="text-neutral-400 hover:text-white cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -469,19 +469,19 @@ export function MemberKeycardsCard({
       )}
 
       {loading ? (
-        <div className="py-6 text-center text-xs font-mono text-white/40">
+        <div className="py-6 text-center text-xs text-neutral-400">
           Loading keycard credentials...
         </div>
       ) : keycards.length === 0 ? (
         <div className="p-5 rounded-xl border border-white/10 bg-black/30 flex items-center justify-between gap-4">
-          <span className="text-xs font-mono text-white/40">
+          <span className="text-xs text-neutral-400">
             0 keycards issued to {memberCode}
           </span>
           {canManageCards && (
             <button
               type="button"
               onClick={openPairModal}
-              className="text-xs font-mono text-red hover:underline cursor-pointer"
+              className="text-xs text-red hover:underline cursor-pointer"
             >
               Tap to assign card →
             </button>
@@ -505,7 +505,7 @@ export function MemberKeycardsCard({
                     className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${
                       isActive
                         ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
-                        : 'border-white/10 bg-white/5 text-white/40'
+                        : 'border-white/10 bg-white/5 text-neutral-400'
                     }`}
                   >
                     <CreditCard className="w-4 h-4" />
@@ -513,18 +513,18 @@ export function MemberKeycardsCard({
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-sm font-bold text-white">NFC Smart Keycard</span>
-                      <span className="text-xs font-mono text-white/60 px-2 py-0.5 rounded bg-black/40 border border-white/10">
+                      <span className="text-xs text-white/60 px-2 py-0.5 rounded bg-black/40 border border-white/10">
                         {card.card_uid_masked}
                       </span>
                       <span
-                        className={`text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full border ${getStatusClasses(
+                        className={`text-[10px] font-semibold uppercase tracking-wider bg-transparent border-0 ${getStatusClasses(
                           card.status,
                         )}`}
                       >
                         {card.status}
                       </span>
                     </div>
-                    <p className="text-xs text-white/40 font-mono mt-1">
+                    <p className="text-xs text-neutral-400 mt-1">
                       Issued {new Date(card.issued_at).toLocaleDateString()}
                       {card.last_tapped_at
                         ? ` • Last tap: ${new Date(card.last_tapped_at).toLocaleString()}`
@@ -541,7 +541,7 @@ export function MemberKeycardsCard({
                           type="button"
                           disabled={actionId === card.id}
                           onClick={() => handleStatusChange(card, 'lost')}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-red/30 bg-red/10 hover:bg-red/20 text-xs font-mono text-red transition-colors cursor-pointer disabled:opacity-40"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-red/30 bg-red/10 hover:bg-red/20 text-xs text-red transition-colors cursor-pointer disabled:opacity-40"
                         >
                           <ShieldAlert className="w-3.5 h-3.5" />
                           <span>Report Lost</span>
@@ -550,7 +550,7 @@ export function MemberKeycardsCard({
                           type="button"
                           disabled={actionId === card.id}
                           onClick={() => handleStatusChange(card, 'revoked')}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/10 hover:border-white/25 text-xs font-mono text-white/60 hover:text-white transition-colors cursor-pointer disabled:opacity-40"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/10 hover:border-white/25 text-xs text-white/60 hover:text-white transition-colors cursor-pointer disabled:opacity-40"
                         >
                           <Ban className="w-3.5 h-3.5" />
                           <span>Revoke</span>
@@ -561,7 +561,7 @@ export function MemberKeycardsCard({
                         type="button"
                         disabled={actionId === card.id}
                         onClick={() => handleStatusChange(card, 'active')}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/10 hover:border-emerald-500/40 text-xs font-mono text-white/60 hover:text-emerald-400 transition-colors cursor-pointer disabled:opacity-40"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/10 hover:border-emerald-500/40 text-xs text-white/60 hover:text-emerald-400 transition-colors cursor-pointer disabled:opacity-40"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
                         <span>Reactivate</span>
@@ -585,7 +585,7 @@ export function MemberKeycardsCard({
             <div
               ref={modalCardRef}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md rounded-2xl border border-white/15 bg-[#111114] p-6 shadow-2xl space-y-5"
+              className="portal-overlay w-full max-w-md rounded-2xl border border-white/15 bg-surface p-6 shadow-2xl space-y-5"
             >
               <div className="flex items-center justify-between pb-3 border-b border-white/10">
                 <div className="flex items-center gap-2.5">
@@ -596,7 +596,7 @@ export function MemberKeycardsCard({
                     <h3 className="text-base font-bold text-white tracking-tight">
                       Pair Smart Keycard
                     </h3>
-                    <p className="text-xs font-mono text-white/40">
+                    <p className="text-xs text-neutral-400">
                       {memberName} ({memberCode})
                     </p>
                   </div>
@@ -604,12 +604,12 @@ export function MemberKeycardsCard({
                 <div className="flex items-center gap-2">
                   {!detectedPhoneUid && (phonePairingReady || pairingExpired) && (
                     <span
-                      className={`text-[11px] font-mono uppercase tracking-wider px-2.5 py-1 rounded-full border ${
+                      className={`text-[11px] font-semibold uppercase tracking-wider bg-transparent border-0 ${
                         pairingExpired
-                          ? 'border-red/40 bg-red/10 text-red'
+                          ? 'text-red'
                           : remainingSeconds <= 15
-                          ? 'border-amber-400/40 bg-amber-500/10 text-amber-300'
-                          : 'border-white/15 bg-white/5 text-white/70'
+                          ? 'text-amber-300'
+                          : 'text-white/70'
                       }`}
                     >
                       {pairingExpired ? 'Expired' : `${remainingSeconds}s`}
@@ -619,7 +619,7 @@ export function MemberKeycardsCard({
                     type="button"
                     aria-label="Close modal"
                     onClick={handleExplicitCancelModal}
-                    className="p-1.5 rounded-lg text-white/40 hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
+                    className="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -632,7 +632,7 @@ export function MemberKeycardsCard({
                     <CheckCircle2 className="w-6 h-6" />
                   </div>
                   <div className="space-y-1">
-                    <p className="text-xs font-mono font-bold uppercase tracking-widest text-emerald-400">
+                    <p className="text-xs font-bold uppercase tracking-widest text-emerald-400">
                       Keycard Paired Automatically!
                     </p>
                     <p className="text-sm font-mono text-white">{detectedPhoneUid}</p>
@@ -648,7 +648,7 @@ export function MemberKeycardsCard({
                         <RotateCcw className="w-5 h-5" />
                       </div>
                       <div className="space-y-1">
-                        <p className="text-xs font-mono font-bold uppercase tracking-widest text-red">
+                        <p className="text-xs font-bold uppercase tracking-widest text-red">
                           Pairing Session Expired
                         </p>
                         <p className="text-xs text-white/65 leading-relaxed max-w-xs">
@@ -658,7 +658,7 @@ export function MemberKeycardsCard({
                       <button
                         type="button"
                         onClick={handleRestartPairing}
-                        className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-red hover:bg-red/85 text-white text-xs font-mono font-bold uppercase tracking-wider transition-all cursor-pointer"
+                        className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-red hover:bg-red/85 text-white text-xs font-bold uppercase tracking-wider transition-all cursor-pointer"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
                         <span>Restart Pairing</span>
@@ -670,7 +670,7 @@ export function MemberKeycardsCard({
                         <Smartphone className="w-6 h-6 animate-pulse" />
                       </div>
                       <div className="space-y-1">
-                        <p className="text-xs font-mono font-bold uppercase tracking-widest text-emerald-400">
+                        <p className="text-xs font-bold uppercase tracking-widest text-emerald-400">
                           {localNfcBusy
                             ? 'Pairing NFC Keycard...'
                             : isLocalNfcScanning
@@ -691,7 +691,7 @@ export function MemberKeycardsCard({
                         <button
                           type="button"
                           onClick={() => void startLocalNfcScan()}
-                          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-red hover:bg-red/85 text-white text-xs font-mono font-bold uppercase tracking-wider transition-all cursor-pointer"
+                          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-red hover:bg-red/85 text-white text-xs font-bold uppercase tracking-wider transition-all cursor-pointer"
                         >
                           <Smartphone className="w-3.5 h-3.5" />
                           <span>Scan NFC Card on This Phone</span>
@@ -716,7 +716,7 @@ export function MemberKeycardsCard({
                     <button
                       type="button"
                       onClick={() => setShowManualFallback((v) => !v)}
-                      className="w-full flex items-center justify-between py-2 text-xs font-mono text-white/45 hover:text-white/80 transition-colors cursor-pointer"
+                      className="w-full flex items-center justify-between py-2 text-xs text-neutral-400 hover:text-white/80 transition-colors cursor-pointer"
                     >
                       <span>No phone nearby? Enter Card UID manually</span>
                       <ChevronDown
@@ -728,7 +728,7 @@ export function MemberKeycardsCard({
 
                     {showManualFallback && (
                       <form onSubmit={handlePairSubmit} className="pt-3 space-y-3">
-                        <label className="text-[11px] uppercase tracking-widest text-white/40 font-mono block">
+                        <label className="text-[11px] uppercase tracking-widest text-neutral-400 block">
                           Manual Card UID
                         </label>
                         <div className="flex items-center gap-2">
@@ -738,12 +738,12 @@ export function MemberKeycardsCard({
                             value={cardUidInput}
                             onChange={(e) => setCardUidInput(e.target.value.toUpperCase())}
                             placeholder="e.g. 04E6CB6FD32A81"
-                            className="flex-1 rounded-xl border border-white/15 bg-black/50 px-3.5 py-2 text-xs font-mono text-white placeholder-white/30 focus:outline-none focus:border-red transition-colors"
+                            className="flex-1 rounded-xl border border-white/15 bg-black/50 px-3.5 py-2 text-xs text-white placeholder-neutral-400 focus:outline-none focus:border-red transition-colors"
                           />
                           <button
                             type="submit"
                             disabled={submitting || !cardUidInput.trim()}
-                            className="px-4 py-2 rounded-xl bg-red hover:bg-red/85 text-white text-xs font-mono font-bold uppercase tracking-wider transition-all cursor-pointer disabled:opacity-40 shrink-0"
+                            className="px-4 py-2 rounded-xl bg-red hover:bg-red/85 text-white text-xs font-bold uppercase tracking-wider transition-all cursor-pointer disabled:opacity-40 shrink-0"
                           >
                             {submitting ? 'Pairing...' : 'Bind UID'}
                           </button>
@@ -757,7 +757,7 @@ export function MemberKeycardsCard({
                       type="button"
                       onClick={handleExplicitCancelModal}
                       disabled={submitting || localNfcBusy}
-                      className="px-4 py-2 rounded-xl border border-white/10 text-xs font-mono text-white/60 hover:text-white transition-colors cursor-pointer disabled:opacity-40"
+                      className="px-4 py-2 rounded-xl border border-white/10 text-xs text-white/60 hover:text-white transition-colors cursor-pointer disabled:opacity-40"
                     >
                       Cancel
                     </button>

@@ -29,13 +29,13 @@ export function TrainerInsightsColumn({
   return (
     <div className="lg:col-span-5 space-y-6">
       {/* Top Card: Up-Next Client Snapshot */}
-      <div className="rounded-2xl border border-zinc-800 bg-zinc-950/80 p-5 space-y-4">
+      <div className="rounded-2xl border border-white/[0.08] bg-transparent p-5 space-y-4">
         <div className="flex items-center justify-between">
-          <span className="text-[11px] uppercase font-mono tracking-widest text-zinc-300 font-semibold flex items-center gap-2">
+          <span className="text-[11px] uppercase tracking-widest text-zinc-300 font-semibold flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-red animate-pulse" aria-hidden="true" />
             NEXT SCHEDULED PT CLIENT
           </span>
-          <span className="text-xs font-mono text-zinc-400">
+          <span className="text-xs text-zinc-400">
             {upNextSession
               ? formatScheduleDateTime(upNextSession.scheduled_at)
               : 'No upcoming session'}
@@ -45,7 +45,7 @@ export function TrainerInsightsColumn({
         {upNextSession ? (
           <div className="space-y-3">
             <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-white font-bold font-mono text-sm">
+              <div className="w-11 h-11 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-white font-bold text-sm">
                 {getInitials(upNextSession.member_name || 'Athlete')}
               </div>
               <div className="min-w-0">
@@ -55,22 +55,22 @@ export function TrainerInsightsColumn({
                 >
                   {upNextSession.member_name || upNextSession.member_code || 'Assigned Athlete'}
                 </Link>
-                <p className="text-xs text-zinc-400 font-mono">
+                <p className="text-xs text-zinc-400">
                   {upNextSession.duration_minutes} mins •{' '}
                   {getStatusLabel(upNextSession.status)}
                 </p>
               </div>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-zinc-900/60 border border-zinc-800/80 text-xs space-y-2">
-              <p className="text-zinc-400 font-mono uppercase text-[10px]">
+            <div className="p-3.5 rounded-xl bg-transparent border border-white/[0.08] text-xs space-y-2">
+              <p className="text-zinc-400 uppercase text-[10px]">
                 Client Notes &amp; Focus:
               </p>
               <p className="text-zinc-200 font-medium">
                 {upNextSession.notes || 'No specific athlete notes attached to this booking.'}
               </p>
               {upNextSession.coach_notes && (
-                <p className="text-zinc-300 font-mono pt-2 border-t border-zinc-800/80">
+                <p className="text-zinc-300 pt-2 border-t border-zinc-800/80">
                   Coach Log: {upNextSession.coach_notes}
                 </p>
               )}
@@ -79,7 +79,7 @@ export function TrainerInsightsColumn({
             <button
               type="button"
               onClick={() => onOpenLogger(upNextSession)}
-              className="w-full py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 hover:border-zinc-700 text-white text-xs font-mono font-semibold uppercase tracking-wider transition-colors flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 hover:border-zinc-700 text-white text-xs font-semibold uppercase tracking-wider transition-colors flex items-center justify-center gap-2 cursor-pointer"
             >
               <Dumbbell className="w-3.5 h-3.5 text-red" />
               <span>Log Coaching / Set Notes</span>
@@ -87,12 +87,12 @@ export function TrainerInsightsColumn({
           </div>
         ) : (
           <div className="py-4 text-center space-y-2">
-            <p className="text-xs text-zinc-400 font-mono">
+            <p className="text-xs text-zinc-400">
               No upcoming confirmed 1-on-1 PT sessions right now.
             </p>
             <Link
               to="/manage/pt-sessions"
-              className="inline-block text-xs font-mono text-red hover:underline"
+              className="inline-block text-xs text-red hover:underline"
             >
               Manage PT Schedule →
             </Link>
@@ -101,13 +101,13 @@ export function TrainerInsightsColumn({
       </div>
 
       {/* Bottom Card: Retention Flags & Completed PT History */}
-      <div className="rounded-2xl border border-zinc-800/80 bg-zinc-950/80 p-5 space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-zinc-800/80">
-          <div className="inline-flex items-center p-1 rounded-xl bg-zinc-900 border border-zinc-800 w-full">
+      <div className="rounded-2xl border border-white/[0.08] bg-transparent p-5 space-y-4">
+        <div className="flex items-center justify-between pb-3 border-b border-white/[0.08]">
+          <div className="inline-flex items-center p-1 rounded-xl bg-transparent border border-white/[0.08] w-full">
             <button
               type="button"
               onClick={() => onTabChange('flags')}
-              className={`flex-1 px-3 py-1.5 rounded-lg text-xs font-mono uppercase tracking-wider transition-colors cursor-pointer ${
+              className={`flex-1 px-3 py-1.5 rounded-lg text-xs uppercase tracking-wider transition-colors cursor-pointer ${
                 insightsTab === 'flags'
                   ? 'bg-zinc-800 text-white font-semibold'
                   : 'text-zinc-400 hover:text-zinc-200'
@@ -118,7 +118,7 @@ export function TrainerInsightsColumn({
             <button
               type="button"
               onClick={() => onTabChange('history')}
-              className={`flex-1 px-3 py-1.5 rounded-lg text-xs font-mono uppercase tracking-wider transition-colors cursor-pointer ${
+              className={`flex-1 px-3 py-1.5 rounded-lg text-xs uppercase tracking-wider transition-colors cursor-pointer ${
                 insightsTab === 'history'
                   ? 'bg-zinc-800 text-white font-semibold'
                   : 'text-zinc-400 hover:text-zinc-200'
@@ -131,9 +131,9 @@ export function TrainerInsightsColumn({
 
         {insightsTab === 'flags' ? (
           churnError ? (
-            <p className="text-xs text-zinc-400 py-4 text-center font-mono">{churnError}</p>
+            <p className="text-xs text-zinc-400 py-4 text-center">{churnError}</p>
           ) : atRiskMembers.length === 0 ? (
-            <p className="text-xs text-zinc-400 py-6 text-center font-mono">
+            <p className="text-xs text-zinc-400 py-6 text-center">
               No high or medium churn risk members flagged right now.
             </p>
           ) : (
@@ -141,7 +141,7 @@ export function TrainerInsightsColumn({
               {atRiskMembers.slice(0, 8).map((member) => (
                 <div
                   key={member.member_id}
-                  className="p-3 rounded-xl border border-zinc-800/80 bg-zinc-900/40 flex items-start justify-between gap-3"
+                  className="p-3 rounded-xl border border-white/[0.08] bg-transparent flex items-start justify-between gap-3"
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap mb-1">
@@ -149,7 +149,7 @@ export function TrainerInsightsColumn({
                         {member.full_name}
                       </span>
                       <span
-                        className={`text-[9px] uppercase font-mono px-1.5 py-0.5 rounded border font-semibold ${
+                        className={`text-[9px] uppercase px-1.5 py-0.5 rounded border font-semibold ${
                           member.risk_tier === 'HIGH'
                             ? 'bg-red/10 text-red border-red/20'
                             : 'bg-amber-500/10 text-amber-400 border-amber-500/20'
@@ -162,7 +162,7 @@ export function TrainerInsightsColumn({
                       {member.top_risk_factors[0] ||
                         `${member.days_since_last_checkin} days since last gym check-in`}
                     </p>
-                    <p className="text-[11px] text-zinc-500 font-mono mt-1">
+                    <p className="text-[11px] text-zinc-500 mt-1">
                       Code: {member.member_code} • Last check-in:{' '}
                       {member.days_since_last_checkin}d ago
                     </p>
@@ -170,7 +170,7 @@ export function TrainerInsightsColumn({
 
                   <Link
                     to={`/manage/members/${member.member_id}`}
-                    className="px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white text-[11px] font-mono border border-zinc-800 transition-colors shrink-0"
+                    className="px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white text-[11px] border border-zinc-800 transition-colors shrink-0"
                   >
                     Profile →
                   </Link>
@@ -179,13 +179,13 @@ export function TrainerInsightsColumn({
             </div>
           )
         ) : completedSessions.length === 0 ? (
-          <div className="p-4 rounded-xl border border-zinc-800/80 bg-zinc-900/30 text-center space-y-1.5">
-            <p className="text-xs text-zinc-400 font-mono">
+          <div className="p-4 rounded-xl border border-white/[0.08] bg-transparent text-center space-y-1.5">
+            <p className="text-xs text-zinc-400">
               No completed PT sessions recorded yet.
             </p>
             <Link
               to="/manage/members"
-              className="inline-block text-xs text-red hover:underline font-mono"
+              className="inline-block text-xs text-red hover:underline"
             >
               View Gym Members →
             </Link>
@@ -195,7 +195,7 @@ export function TrainerInsightsColumn({
             {completedSessions.slice(0, 8).map((sess) => (
               <div
                 key={sess.id}
-                className="p-3 rounded-xl border border-zinc-800/80 bg-zinc-900/40 flex items-start gap-3"
+                className="p-3 rounded-xl border border-white/[0.08] bg-transparent flex items-start gap-3"
               >
                 <div className="w-8 h-8 rounded-lg bg-zinc-900 border border-zinc-800 flex items-center justify-center text-emerald-400 shrink-0">
                   <CheckCircle2 className="w-4 h-4" />
@@ -217,12 +217,12 @@ export function TrainerInsightsColumn({
                             memberName: sess.member_name || sess.member_code || undefined,
                           })
                         }
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-red/30 bg-red/10 text-[10px] font-mono text-red hover:bg-red hover:text-white transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-red/30 bg-red/10 text-[10px] text-red hover:bg-red hover:text-white transition-colors cursor-pointer"
                       >
                         <TrendingUp className="w-3 h-3" />
                         <span>View Progress</span>
                       </button>
-                      <span className="text-[10px] text-zinc-400 font-mono shrink-0">
+                      <span className="text-[10px] text-zinc-400 shrink-0">
                         {formatScheduleDateTime(sess.scheduled_at)}
                       </span>
                     </div>

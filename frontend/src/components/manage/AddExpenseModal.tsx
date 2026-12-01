@@ -94,9 +94,6 @@ function AddExpenseForm({ expense, onClose, onSaved }: AddExpenseModalProps) {
       <div className="relative z-10 w-full max-w-xl rounded-2xl border border-white/10 bg-surface shadow-2xl">
         <div className="flex items-center justify-between border-b border-white/8 px-6 py-5">
           <div>
-            <p className="text-[10px] uppercase tracking-[0.22em] text-red font-semibold">
-              Finance
-            </p>
             <h2 className="font-display text-2xl font-black uppercase text-white">
               {expense ? 'Edit Expense' : 'Add Expense'}
             </h2>
@@ -105,7 +102,7 @@ function AddExpenseForm({ expense, onClose, onSaved }: AddExpenseModalProps) {
           <button
             type="button"
             onClick={onClose}
-            className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 text-white/40 transition hover:bg-white/5 hover:text-white"
+            className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 text-neutral-400 transition hover:bg-white/5 hover:text-white"
           >
             ✕
           </button>
@@ -139,7 +136,7 @@ function AddExpenseForm({ expense, onClose, onSaved }: AddExpenseModalProps) {
                 Amount
               </label>
               <div className="relative">
-                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-white/35">
+                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-neutral-400">
                   ₱
                 </span>
                 <input
@@ -197,7 +194,7 @@ function AddExpenseForm({ expense, onClose, onSaved }: AddExpenseModalProps) {
               placeholder="Optional receipt number or reference"
               className="w-full rounded-lg border border-white/10 bg-surface-2 px-4 py-3 text-sm text-white outline-none transition placeholder:text-white/25 focus:border-white/30"
             />
-            <p className="text-xs text-white/30">Actual file upload can be added later.</p>
+            <p className="text-xs text-neutral-400">Actual file upload can be added later.</p>
           </div>
 
           <div className="flex flex-col-reverse gap-3 border-t border-white/8 pt-5 sm:flex-row sm:justify-end">

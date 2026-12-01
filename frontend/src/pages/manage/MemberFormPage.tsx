@@ -110,13 +110,12 @@ export function MemberFormPage() {
       <div ref={formRef} className="p-6 md:p-8 max-w-3xl mx-auto">
         {/* Header */}
         <div className="flex items-center gap-4 mb-8">
-          <Link to="/manage/members" className="text-white/40 hover:text-white transition-colors">
+          <Link to="/manage/members" className="text-neutral-400 hover:text-white transition-colors">
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
             </svg>
           </Link>
           <div>
-            <p className="text-xs uppercase tracking-widest text-white/40">Members</p>
             <h1 className="font-display text-2xl md:text-3xl font-black uppercase tracking-tight text-white">
               Register New Member
             </h1>
@@ -125,8 +124,8 @@ export function MemberFormPage() {
 
         <form onSubmit={handleSubmit} className="space-y-8">
           {/* Personal Info */}
-          <div className="p-6 rounded-xl border border-white/8 bg-surface">
-            <h2 className="text-xs uppercase tracking-widest text-white/40 mb-4">Personal Information</h2>
+          <div className="p-6 rounded-xl border border-white/[0.08] bg-transparent">
+            <h2 className="text-xs uppercase tracking-widest text-neutral-400 mb-4">Personal Information</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Input
                 label="First Name *"
@@ -194,14 +193,14 @@ export function MemberFormPage() {
                 placeholder="Street, Barangay, City, Province"
                 value={form.address}
                 onChange={handleChange('address')}
-                className="w-full px-3 py-2.5 bg-surface-2 border border-white/10 rounded-lg text-sm text-white placeholder-white/30 focus:outline-none focus:border-red/40 transition-colors"
+                className="w-full px-3 py-2.5 bg-surface-2 border border-white/10 rounded-lg text-sm text-white placeholder-neutral-400 focus:outline-none focus:border-red/40 transition-colors"
               />
             </div>
           </div>
 
           {/* Emergency Contact */}
-          <div className="p-6 rounded-xl border border-white/8 bg-surface">
-            <h2 className="text-xs uppercase tracking-widest text-white/40 mb-4">Emergency Contact</h2>
+          <div className="p-6 rounded-xl border border-white/[0.08] bg-transparent">
+            <h2 className="text-xs uppercase tracking-widest text-neutral-400 mb-4">Emergency Contact</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Input
                 label="Contact Name"
@@ -223,14 +222,14 @@ export function MemberFormPage() {
           </div>
 
           {/* Notes */}
-          <div className="p-6 rounded-xl border border-white/8 bg-surface">
-            <h2 className="text-xs uppercase tracking-widest text-white/40 mb-4">Admin Notes</h2>
+          <div className="p-6 rounded-xl border border-white/[0.08] bg-transparent">
+            <h2 className="text-xs uppercase tracking-widest text-neutral-400 mb-4">Admin Notes</h2>
             <textarea
               rows={3}
               placeholder="Internal notes about this member (injuries, special access, etc.)..."
               value={form.notes}
               onChange={handleChange('notes')}
-              className="w-full px-3 py-2.5 bg-surface-2 border border-white/10 rounded-lg text-sm text-white placeholder-white/30 focus:outline-none focus:border-red/40 transition-colors resize-none"
+              className="w-full px-3 py-2.5 bg-surface-2 border border-white/10 rounded-lg text-sm text-white placeholder-neutral-400 focus:outline-none focus:border-red/40 transition-colors resize-none"
             />
           </div>
 
@@ -265,10 +264,10 @@ export function MemberFormPage() {
               className="mb-8 h-12 w-auto object-contain"
             />
             <QuarterRing className="h-14 w-14 text-red" />
-            <p className="mt-6 text-sm uppercase tracking-[0.25em] font-mono text-white/80 font-bold">
+            <p className="mt-6 text-sm uppercase tracking-[0.25em] text-white/80 font-bold">
               Registering Member to Database
             </p>
-            <p className="mt-2 text-xs font-mono text-white/40">
+            <p className="mt-2 text-xs text-neutral-400">
               Generating unique member code and saving record...
             </p>
           </div>

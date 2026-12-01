@@ -92,14 +92,13 @@ export function AssignMembershipModal({
       >
         <div className="flex items-center justify-between pb-4 border-b border-white/8 mb-6">
           <div>
-            <p className="text-xs uppercase tracking-widest text-white/40">Assign Plan</p>
-            <h3 className="font-display text-xl font-bold uppercase text-white mt-0.5">
+            <h3 className="font-display text-xl font-bold uppercase text-white">
               {member.full_name}
             </h3>
           </div>
           <button
             onClick={onClose}
-            className="p-1 rounded-lg text-white/40 hover:text-white hover:bg-white/5 transition-colors"
+            className="p-1 rounded-lg text-neutral-400 hover:text-white hover:bg-white/5 transition-colors"
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -124,7 +123,7 @@ export function AssignMembershipModal({
               ))}
             </select>
             {selectedPlan && (
-              <p className="text-xs text-white/40 mt-1">
+              <p className="text-xs text-neutral-400 mt-1">
                 {selectedPlan.description || 'Standard gym access plan.'}
               </p>
             )}
@@ -154,7 +153,7 @@ export function AssignMembershipModal({
                 placeholder={selectedPlan ? `Default: ₱${parseFloat(selectedPlan.price_php).toLocaleString()}` : ''}
                 value={customPrice}
                 onChange={(e) => setCustomPrice(e.target.value)}
-                className="w-full px-3 py-2.5 bg-surface-2 border border-white/10 rounded-lg text-sm text-white placeholder-white/30 focus:outline-none focus:border-red/40 transition-colors"
+                className="w-full px-3 py-2.5 bg-surface-2 border border-white/10 rounded-lg text-sm text-white placeholder-neutral-400 focus:outline-none focus:border-red/40 transition-colors"
               />
             </div>
           </div>
@@ -186,7 +185,7 @@ export function AssignMembershipModal({
                 placeholder="e.g. GCash Ref / OR #"
                 value={paymentRef}
                 onChange={(e) => setPaymentRef(e.target.value)}
-                className="w-full px-3 py-2.5 bg-surface-2 border border-white/10 rounded-lg text-sm text-white placeholder-white/30 focus:outline-none focus:border-red/40 transition-colors"
+                className="w-full px-3 py-2.5 bg-surface-2 border border-white/10 rounded-lg text-sm text-white placeholder-neutral-400 focus:outline-none focus:border-red/40 transition-colors"
               />
             </div>
           </div>
@@ -200,7 +199,7 @@ export function AssignMembershipModal({
               placeholder="Optional remarks or receipt details..."
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              className="w-full px-3 py-2.5 bg-surface-2 border border-white/10 rounded-lg text-sm text-white placeholder-white/30 focus:outline-none focus:border-red/40 transition-colors"
+              className="w-full px-3 py-2.5 bg-surface-2 border border-white/10 rounded-lg text-sm text-white placeholder-neutral-400 focus:outline-none focus:border-red/40 transition-colors"
             />
           </div>
 

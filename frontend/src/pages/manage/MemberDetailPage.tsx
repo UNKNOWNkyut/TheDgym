@@ -1,8 +1,18 @@
 import { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { useParams, Link, useLocation } from 'react-router-dom'
+import { AnimatePresence } from 'framer-motion'
 import gsap from 'gsap'
 import { useGSAP } from '@gsap/react'
+import {
+  AnimatedTableRow,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/animated-table-rows'
 import { SEO } from '@/components/ui/SEO'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -156,7 +166,7 @@ export function MemberDetailPage() {
 
       <div ref={containerRef} className="p-6 md:p-8 max-w-4xl mx-auto">
         {/* Back */}
-        <Link to={backTo} className="inline-flex items-center gap-2 text-sm text-white/40 hover:text-white transition-colors mb-6">
+        <Link to={backTo} className="inline-flex items-center gap-2 text-sm text-neutral-400 hover:text-white transition-colors mb-6">
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
           </svg>
@@ -200,7 +210,7 @@ export function MemberDetailPage() {
                   type="button"
                   disabled
                   title="Cannot assign a plan to a deactivated member. Please reactivate first."
-                  className="px-3.5 py-2 text-xs text-white/30 border border-white/10 rounded-xl cursor-not-allowed font-medium"
+                  className="px-3.5 py-2 text-xs text-neutral-400 border border-white/10 rounded-xl cursor-not-allowed font-medium"
                 >
                   + Assign Plan
                 </button>
@@ -248,7 +258,7 @@ export function MemberDetailPage() {
             <div>
               <p className="text-xs uppercase tracking-widest text-green-400/70 mb-0.5">Active Membership</p>
               <p className="font-semibold text-white">{activeMembership.plan_name}</p>
-              <p className="text-xs text-white/40">
+              <p className="text-xs text-neutral-400">
                 {new Date(activeMembership.start_date).toLocaleDateString()} →{' '}
                 {new Date(activeMembership.end_date).toLocaleDateString()}
               </p>
@@ -272,53 +282,53 @@ export function MemberDetailPage() {
         {/* Details Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
           {/* Personal Info */}
-          <Card className="p-5">
-            <p className="text-xs uppercase tracking-widest text-white/40 mb-4">Personal Details</p>
+          <Card transparent className="p-5">
+            <p className="text-xs uppercase tracking-widest text-neutral-400 mb-4">Personal Details</p>
             <dl className="space-y-2.5 text-sm">
               <div className="flex justify-between">
-                <dt className="text-white/40">Phone</dt>
+                <dt className="text-neutral-400">Phone</dt>
                 <dd className="text-white">{member.phone || '—'}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-white/40">Date of Birth</dt>
+                <dt className="text-neutral-400">Date of Birth</dt>
                 <dd className="text-white">{member.date_of_birth ? new Date(member.date_of_birth).toLocaleDateString() : '—'}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-white/40">Gender</dt>
+                <dt className="text-neutral-400">Gender</dt>
                 <dd className="text-white capitalize">{member.gender?.replace('_', ' ') || '—'}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-white/40">Address</dt>
+                <dt className="text-neutral-400">Address</dt>
                 <dd className="text-white text-right max-w-xs">{member.address || '—'}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-white/40">Joined</dt>
+                <dt className="text-neutral-400">Joined</dt>
                 <dd className="text-white">{new Date(member.joined_at).toLocaleDateString()}</dd>
               </div>
             </dl>
           </Card>
 
           {/* Emergency Contact */}
-          <Card className="p-5">
-            <p className="text-xs uppercase tracking-widest text-white/40 mb-4">Emergency Contact</p>
+          <Card transparent className="p-5">
+            <p className="text-xs uppercase tracking-widest text-neutral-400 mb-4">Emergency Contact</p>
             {member.emergency_contact_name ? (
               <dl className="space-y-2.5 text-sm">
                 <div className="flex justify-between">
-                  <dt className="text-white/40">Name</dt>
+                  <dt className="text-neutral-400">Name</dt>
                   <dd className="text-white">{member.emergency_contact_name}</dd>
                 </div>
                 <div className="flex justify-between">
-                  <dt className="text-white/40">Phone</dt>
+                  <dt className="text-neutral-400">Phone</dt>
                   <dd className="text-white">{member.emergency_contact_phone || '—'}</dd>
                 </div>
               </dl>
             ) : (
-              <p className="text-sm text-white/30">No emergency contact recorded.</p>
+              <p className="text-sm text-neutral-400">No emergency contact recorded.</p>
             )}
 
             {member.notes && (
               <div className="mt-4 pt-4 border-t border-white/8">
-                <p className="text-xs uppercase tracking-widest text-white/40 mb-2">Admin Notes</p>
+                <p className="text-xs uppercase tracking-widest text-neutral-400 mb-2">Admin Notes</p>
                 <p className="text-sm text-white/60">{member.notes}</p>
               </div>
             )}
@@ -338,44 +348,44 @@ export function MemberDetailPage() {
             Membership History
           </h2>
           {member.memberships.length === 0 ? (
-            <div className="p-6 rounded-xl border border-white/8 bg-surface text-center text-white/40 text-sm">
+            <div className="p-6 rounded-xl border border-white/[0.08] bg-transparent text-center text-neutral-400 text-sm">
               No membership records yet.
             </div>
           ) : (
-            <div className="border border-white/8 rounded-xl overflow-hidden bg-surface">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead className="bg-surface-2 border-b border-white/8 text-xs uppercase tracking-wider text-white/40">
-                    <tr>
-                      <th className="py-3 px-4">Plan</th>
-                      <th className="py-3 px-4">Period</th>
-                      <th className="py-3 px-4">Paid</th>
-                      <th className="py-3 px-4">Method</th>
-                      <th className="py-3 px-4">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-white/5">
-                    {member.memberships.map((ms) => (
-                      <tr key={ms.id} className="hover:bg-white/5 transition-colors">
-                        <td className="py-3 px-4 font-medium text-white">{ms.plan_name}</td>
-                        <td className="py-3 px-4 text-xs text-white/50 font-mono">
+            <div className="bg-transparent border-0 rounded-none">
+              <Table>
+                <TableHeader>
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead>Plan</TableHead>
+                    <TableHead>Period</TableHead>
+                    <TableHead className="text-right">Paid</TableHead>
+                    <TableHead>Method</TableHead>
+                    <TableHead>Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  <AnimatePresence initial={false}>
+                    {member.memberships.map((ms, idx) => (
+                      <AnimatedTableRow key={ms.id} index={idx}>
+                        <TableCell className="font-medium text-white">{ms.plan_name}</TableCell>
+                        <TableCell className="text-xs text-white/60 whitespace-nowrap tabular-nums">
                           {new Date(ms.start_date).toLocaleDateString()} →{' '}
                           {new Date(ms.end_date).toLocaleDateString()}
-                        </td>
-                        <td className="py-3 px-4 text-white">
+                        </TableCell>
+                        <TableCell className="text-right text-white whitespace-nowrap tabular-nums">
                           {ms.paid_amount ? `₱${parseFloat(ms.paid_amount).toLocaleString()}` : '—'}
-                        </td>
-                        <td className="py-3 px-4 text-white/50">
+                        </TableCell>
+                        <TableCell className="text-white/60">
                           {formatPaymentMethod(ms.payment_method)}
-                        </td>
-                        <td className="py-3 px-4">
+                        </TableCell>
+                        <TableCell>
                           <Badge variant={getMembershipStatusVariant(ms.status)}>{ms.status}</Badge>
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </AnimatedTableRow>
                     ))}
-                  </tbody>
-                </table>
-              </div>
+                  </AnimatePresence>
+                </TableBody>
+              </Table>
             </div>
           )}
         </div>
@@ -404,7 +414,7 @@ export function MemberDetailPage() {
             aria-modal="true"
           >
             <div
-              className="relative w-full max-w-md rounded-2xl border border-emerald-500/30 bg-[#121214] p-6 shadow-2xl space-y-5"
+              className="portal-overlay relative w-full max-w-md rounded-2xl border border-emerald-500/30 bg-surface p-6 shadow-2xl space-y-5"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-start justify-between gap-3">
@@ -416,7 +426,7 @@ export function MemberDetailPage() {
                     <h3 className="text-base font-bold text-white uppercase tracking-tight">
                       Reactivate Member
                     </h3>
-                    <p className="text-xs text-white/40 font-mono">
+                    <p className="text-xs text-neutral-400">
                       CODE: {member.member_code}
                     </p>
                   </div>
@@ -425,7 +435,7 @@ export function MemberDetailPage() {
                   type="button"
                   onClick={() => setShowReactivateModal(false)}
                   disabled={isReactivating}
-                  className="text-white/40 hover:text-white p-1 rounded-lg transition-colors cursor-pointer"
+                  className="text-neutral-400 hover:text-white p-1 rounded-lg transition-colors cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -485,10 +495,10 @@ export function MemberDetailPage() {
               className="mb-8 h-12 w-auto object-contain"
             />
             <QuarterRing className="h-14 w-14 text-emerald-500" />
-            <p className="mt-6 text-sm uppercase tracking-[0.25em] font-mono text-white/80 font-bold">
+            <p className="mt-6 text-sm uppercase tracking-[0.25em] text-white/80 font-bold">
               {actionLoadingText}
             </p>
-            <p className="mt-2 text-xs font-mono text-white/40">
+            <p className="mt-2 text-xs text-neutral-400">
               Restoring membership privileges in database...
             </p>
           </div>,

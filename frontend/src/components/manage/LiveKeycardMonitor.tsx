@@ -213,7 +213,7 @@ export function LiveKeycardMonitor({ onTapProcessed }: LiveKeycardMonitorProps) 
         type="button"
         onClick={() => setLatestTap(null)}
         aria-label="Dismiss tap alert"
-        className="absolute top-4 right-4 p-1.5 rounded-lg text-white/40 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+        className="absolute top-4 right-4 p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
       >
         <X className="w-4 h-4" />
       </button>
@@ -249,7 +249,7 @@ export function LiveKeycardMonitor({ onTapProcessed }: LiveKeycardMonitorProps) 
           <div className="space-y-1">
             <div className="flex items-center gap-2.5 flex-wrap">
               <span
-                className={`text-xs font-mono font-bold uppercase tracking-widest ${
+                className={`text-xs font-bold uppercase tracking-widest ${
                   latestTap.granted
                     ? latestTap.decision === 'granted_check_out' ||
                       latestTap.decision === 'already_checked_out'
@@ -264,7 +264,7 @@ export function LiveKeycardMonitor({ onTapProcessed }: LiveKeycardMonitorProps) 
               >
                 {formatDecisionLabel(latestTap.decision)}
               </span>
-              <span className="text-[11px] font-mono text-white/40">
+              <span className="text-[11px] text-neutral-400">
                 Card {latestTap.card_uid_masked} • {latestTap.latency_ms}ms
               </span>
             </div>
@@ -281,7 +281,7 @@ export function LiveKeycardMonitor({ onTapProcessed }: LiveKeycardMonitorProps) 
 
         <div className="flex flex-col sm:items-end gap-2 shrink-0">
           {latestTap.plan_name && (
-            <div className="px-3 py-1.5 rounded-xl border border-white/10 bg-black/30 text-xs font-mono text-white/80">
+            <div className="px-3 py-1.5 rounded-xl border border-white/10 bg-black/30 text-xs text-white/80">
               <span>{latestTap.plan_name}</span>
               {latestTap.days_remaining !== null && latestTap.granted && (
                 <span className="text-emerald-400 ml-2">
@@ -294,7 +294,7 @@ export function LiveKeycardMonitor({ onTapProcessed }: LiveKeycardMonitorProps) 
           {latestTap.member_id && !latestTap.granted && (
             <Link
               to={`/manage/members/${latestTap.member_id}`}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red hover:bg-red/85 text-white text-xs font-mono font-bold uppercase tracking-wider transition-all"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red hover:bg-red/85 text-white text-xs font-bold uppercase tracking-wider transition-all"
             >
               <span>Open Profile / Renew Plan</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -304,7 +304,7 @@ export function LiveKeycardMonitor({ onTapProcessed }: LiveKeycardMonitorProps) 
       </div>
 
       {latestTap.warning_banner && (
-        <div className="mt-4 pt-3 border-t border-white/10 flex items-center gap-2 text-xs font-mono text-amber-300">
+        <div className="mt-4 pt-3 border-t border-white/10 flex items-center gap-2 text-xs text-amber-300">
           <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
           <span>{latestTap.warning_banner}</span>
         </div>

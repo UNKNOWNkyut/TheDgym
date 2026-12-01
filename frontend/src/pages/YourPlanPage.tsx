@@ -37,6 +37,7 @@ import {
   getBmiStatus,
   GOAL_STRATEGY_LABEL,
   MEAL_BLUEPRINT,
+  reconcileDailyRoutines,
   RECOVERY_PILLARS,
   resolveUserStorageKey,
   toRoutineExercise,
@@ -222,25 +223,22 @@ function YourPlanWorkspace({
     [draft.selectedFocus, draft.frequency]
   );
 
-  // Seed default daily routines when exercises are loaded if not customized yet
-  const defaultRoutines = useMemo(
-    () => buildInitialDailyRoutines(exercises, weeklyWorkoutSplit),
-    [exercises, weeklyWorkoutSplit]
+  // Reconcile 7-day daily routines so every active workout day is populated and rest days stay empty
+  const dailyRoutines = useMemo(
+    () => reconcileDailyRoutines(customRoutines, exercises, weeklyWorkoutSplit),
+    [customRoutines, exercises, weeklyWorkoutSplit]
   );
-
-  const dailyRoutines =
-    customRoutines && Object.keys(customRoutines).length > 0 ? customRoutines : defaultRoutines;
 
   // Save initial defaults to user's storage when not customized yet
   useEffect(() => {
     if (customRoutines && Object.keys(customRoutines).length > 0) return;
-    if (Object.keys(defaultRoutines).length === 0) return;
+    if (Object.keys(dailyRoutines).length === 0) return;
     try {
-      localStorage.setItem(routinesStorageKey, JSON.stringify(defaultRoutines));
+      localStorage.setItem(routinesStorageKey, JSON.stringify(dailyRoutines));
     } catch (e) {
       console.error(e);
     }
-  }, [customRoutines, defaultRoutines, routinesStorageKey]);
+  }, [customRoutines, dailyRoutines, routinesStorageKey]);
 
   // Toggle body focus area
   const handleToggleFocus = (part: FocusArea) => {
@@ -280,17 +278,35 @@ function YourPlanWorkspace({
       frequency: draft.frequency,
       createdAt: new Date().toISOString(),
     };
+
+    const focusChanged =
+      !userPlan ||
+      userPlan.focusAreas.length !== draft.selectedFocus.length ||
+      userPlan.focusAreas.some((area, idx) => area !== draft.selectedFocus[idx]);
+    const scheduleChanged = !userPlan || userPlan.frequency !== draft.frequency || focusChanged;
+    const nextRoutines = scheduleChanged
+      ? buildInitialDailyRoutines(exercises, weeklyWorkoutSplit)
+      : dailyRoutines;
+
     setUserPlan(newPlan);
     try {
       localStorage.setItem(planStorageKey, JSON.stringify(newPlan));
     } catch (err) {
       console.error('Failed to save user plan', err);
     }
+    if (scheduleChanged && Object.keys(nextRoutines).length > 0) {
+      setCustomRoutines(nextRoutines);
+      try {
+        localStorage.setItem(routinesStorageKey, JSON.stringify(nextRoutines));
+      } catch (err) {
+        console.error('Failed to save updated routines', err);
+      }
+    }
     if (isVerifiedMember) {
       const splitSummary = weeklyWorkoutSplit.map((d) => ({
         day: d.dayName,
         focus: d.focusTitle,
-        exercises: (dailyRoutines[d.dayNumber] || []).length,
+        exercises: d.isRest ? 0 : (nextRoutines[d.dayNumber] || []).length,
       }));
       const mealPreview = MEAL_BLUEPRINT.map((m) => ({
         badge: m.badge,
@@ -413,18 +429,18 @@ function YourPlanWorkspace({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-white/10">
             <div>
               <div className="flex items-center gap-2 mb-1">
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold tracking-widest uppercase bg-red/10 text-red border border-red/20">
+                <span className="text-[10px] font-bold tracking-widest uppercase text-red bg-transparent border-0">
                   ATHLETE PROGRAM
                 </span>
-                <span className="text-xs font-mono text-white/40">
+                <span className="text-xs text-neutral-400">
                   {userFullName ? `Prepared for ${userFullName}` : 'Customized Performance Routine'}
                 </span>
               </div>
-              <h1 className="text-3xl sm:text-4xl font-black uppercase tracking-tight text-white flex items-center gap-3">
+              <h1 className="font-display text-3xl sm:text-4xl font-bold uppercase tracking-tight text-white flex items-center gap-3">
                 <span>Your Plan</span>
                 <Sparkles className="w-6 h-6 text-red animate-pulse" />
               </h1>
-              <p className="text-sm text-white/50 mt-1 max-w-2xl">
+              <p className="text-sm text-neutral-300 mt-1 max-w-2xl">
                 {`${userPlan.goal} • ${userPlan.frequency} Days / Week • Focus on ${userPlan.focusAreas.map((f) => f.toUpperCase()).join(', ')}`}
               </p>
             </div>
@@ -433,7 +449,7 @@ function YourPlanWorkspace({
               <button
                 type="button"
                 onClick={() => { setWizardStep(1); setIsWizardOpen(true); }}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-xs font-mono font-bold uppercase tracking-wider text-white transition-all cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-xs font-bold uppercase tracking-wider text-white transition-all cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5 text-red" />
                 <span>Re-calibrate Plan</span>
@@ -444,27 +460,27 @@ function YourPlanWorkspace({
           {/* BENTO SNAPSHOT HERO CARDS (Weight Trend, BMI Gauge, Macro Targets) */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {/* Bento Card 1: Your Weight Projection Line */}
-            <div className="rounded-2xl border border-white/10 bg-surface p-6 flex flex-col justify-between space-y-4 shadow-xl">
+            <div className="rounded-2xl border border-white/[0.08] bg-transparent p-6 flex flex-col justify-between space-y-4">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-mono uppercase tracking-widest text-white/40 font-bold flex items-center gap-2">
+                <span className="text-xs uppercase tracking-widest text-neutral-400 font-bold flex items-center gap-2">
                   <Scale className="w-4 h-4 text-red" />
                   Your Weight
                 </span>
-                <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                <span className="text-[11px] font-medium text-emerald-400 bg-transparent border-0">
                   {GOAL_STRATEGY_LABEL[userPlan.goal]}
                 </span>
               </div>
 
               <div>
                 <div className="flex items-baseline gap-3">
-                  <span className="text-3xl font-black font-mono text-white">
+                  <span className="text-3xl font-black text-white">
                     {displayWeight} {userPlan.weightUnit}
                   </span>
-                  <span className="text-xs font-mono text-white/50">
+                  <span className="text-xs text-white/50">
                     Target: <strong className="text-emerald-400">{calculatedMetrics.projectedW4Weight} {userPlan.weightUnit}</strong>
                   </span>
                 </div>
-                <p className="text-xs text-white/40 mt-1 font-mono">
+                <p className="text-xs text-neutral-400 mt-1">
                   4-Week Projected Trajectory (Healthy {userPlan.goal === 'Fat Loss' ? '-3.5 kg' : '+1.8 kg'})
                 </p>
               </div>
@@ -493,7 +509,7 @@ function YourPlanWorkspace({
                     <circle cx="290" cy={userPlan.goal === 'Fat Loss' ? '55' : '15'} r="5" fill="#10b981" stroke="#ffffff" strokeWidth="2" />
                   </svg>
                 </div>
-                <div className="flex items-center justify-between text-[11px] font-mono text-white/40 border-t border-white/10 pt-2 mt-1">
+                <div className="flex items-center justify-between text-[11px] text-neutral-400 border-t border-white/10 pt-2 mt-1">
                   <span className="text-red font-semibold">Today</span>
                   <span>Week 2</span>
                   <span className="text-emerald-400 font-semibold">Week 4 Goal</span>
@@ -502,33 +518,33 @@ function YourPlanWorkspace({
             </div>
 
             {/* Bento Card 2: About You & BMI Gauge */}
-            <div className="rounded-2xl border border-white/10 bg-surface p-6 flex flex-col justify-between space-y-4 shadow-xl">
+            <div className="rounded-2xl border border-white/[0.08] bg-transparent p-6 flex flex-col justify-between space-y-4">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-mono uppercase tracking-widest text-white/40 font-bold flex items-center gap-2">
+                <span className="text-xs uppercase tracking-widest text-neutral-400 font-bold flex items-center gap-2">
                   <User className="w-4 h-4 text-red" />
                   About You
                 </span>
-                <span className="text-[11px] font-mono text-white/50">{calculatedMetrics.age} Years Old</span>
+                <span className="text-[11px] text-white/50">{calculatedMetrics.age} Years Old</span>
               </div>
 
-              <div className="grid grid-cols-3 gap-2 py-1 border-y border-white/8 text-center font-mono">
+              <div className="grid grid-cols-3 gap-2 py-1 border-y border-white/8 text-center">
                 <div>
-                  <p className="text-[10px] text-white/40 uppercase">Height</p>
+                  <p className="text-[10px] text-neutral-400 uppercase">Height</p>
                   <p className="text-sm font-bold text-white mt-0.5">{draft.heightCm} cm</p>
                 </div>
                 <div>
-                  <p className="text-[10px] text-white/40 uppercase">Weight</p>
+                  <p className="text-[10px] text-neutral-400 uppercase">Weight</p>
                   <p className="text-sm font-bold text-white mt-0.5">{draft.weightKg} kg</p>
                 </div>
                 <div>
-                  <p className="text-[10px] text-white/40 uppercase">Est. 1RM</p>
+                  <p className="text-[10px] text-neutral-400 uppercase">Est. 1RM</p>
                   <p className="text-sm font-bold text-emerald-400 mt-0.5">{calculatedMetrics.estimatedBench1RM} kg</p>
                 </div>
               </div>
 
               {/* BMI Gradient Line with White Circle Marker */}
               <div>
-                <div className="flex items-center justify-between text-xs font-mono mb-2">
+                <div className="flex items-center justify-between text-xs mb-2">
                   <span className="text-white/50">BMI Metric</span>
                   <span className="font-bold text-white">
                     {calculatedMetrics.bmi} • <span className={bmiStatus.colorClass}>{bmiStatus.label}</span>
@@ -548,7 +564,7 @@ function YourPlanWorkspace({
                   />
                 </div>
 
-                <div className="flex items-center justify-between text-[10px] font-mono text-white/40 mt-1.5">
+                <div className="flex items-center justify-between text-[10px] text-neutral-400 mt-1.5">
                   <span className="text-blue-400">Underweight</span>
                   <span className="text-emerald-400">Normal</span>
                   <span className="text-amber-400">Overweight</span>
@@ -557,26 +573,26 @@ function YourPlanWorkspace({
             </div>
 
             {/* Bento Card 3: Daily Nutrition Blueprint */}
-            <div className="rounded-2xl border border-white/10 bg-surface p-6 flex flex-col justify-between space-y-4 shadow-xl">
+            <div className="rounded-2xl border border-white/[0.08] bg-transparent p-6 flex flex-col justify-between space-y-4">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-mono uppercase tracking-widest text-white/40 font-bold flex items-center gap-2">
+                <span className="text-xs uppercase tracking-widest text-neutral-400 font-bold flex items-center gap-2">
                   <Utensils className="w-4 h-4 text-red" />
                   Daily Nutrition
                 </span>
-                <span className="text-xs font-mono font-bold text-red">{calculatedMetrics.targetCalories} kcal / day</span>
+                <span className="text-xs font-bold text-red">{calculatedMetrics.targetCalories} kcal / day</span>
               </div>
 
-              <div className="grid grid-cols-3 gap-3 font-mono">
+              <div className="grid grid-cols-3 gap-3">
                 {macroCards.map((macro) => (
                   <div key={macro.label} className="p-3 rounded-xl bg-white/5 border border-white/5 text-center">
-                    <p className="text-[10px] text-white/40 uppercase">{macro.label}</p>
+                    <p className="text-[10px] text-neutral-400 uppercase">{macro.label}</p>
                     <p className={`text-base font-black ${macro.color} mt-1`}>{macro.value}</p>
-                    <p className="text-[9px] text-white/30">{macro.sub}</p>
+                    <p className="text-[9px] text-neutral-400">{macro.sub}</p>
                   </div>
                 ))}
               </div>
 
-              <div className="text-xs font-mono text-white/50 flex items-center justify-between border-t border-white/8 pt-3">
+              <div className="text-xs text-white/50 flex items-center justify-between border-t border-white/8 pt-3">
                 <span>Meal Schedule:</span>
                 <span className="text-white font-semibold">4 High-Protein Meals</span>
               </div>
@@ -595,7 +611,7 @@ function YourPlanWorkspace({
                     key={tab.id}
                     type="button"
                     onClick={() => setActivePlanTab(tab.id)}
-                    className={`px-5 py-2.5 rounded-xl text-xs font-mono font-bold uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 ${
+                    className={`px-5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 ${
                       isActive ? 'bg-red text-white shadow-[0_0_15px_rgba(239,68,68,0.35)]' : 'bg-white/5 text-white/60 hover:text-white hover:bg-white/10'
                     }`}
                   >
@@ -612,7 +628,7 @@ function YourPlanWorkspace({
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
                     <h2 className="font-display text-xl font-black uppercase text-white">Weekly Training Blueprint</h2>
-                    <p className="text-xs text-white/50 font-mono mt-0.5">
+                    <p className="text-xs text-white/50 mt-0.5">
                       Click any exercise card to view the 3D animated GIF execution demo and form cues.
                     </p>
                   </div>
@@ -625,24 +641,20 @@ function YourPlanWorkspace({
                       <div
                         key={day.dayNumber}
                         className={`rounded-2xl p-5 transition-all flex flex-col justify-between ${
-                          day.isRest ? 'border-2 border-white/20 bg-white/[0.03] shadow-inner' : 'border border-white/10 bg-surface hover:border-red/30'
+                          day.isRest ? 'border-0 bg-transparent' : 'border border-white/[0.08] bg-transparent hover:border-red/30'
                         }`}
                       >
                         <div>
                           {/* Day Header */}
                           <div className="flex items-center justify-between pb-3 border-b border-white/8 mb-3">
-                            <span className="text-xs font-mono font-bold text-white/50 uppercase">{day.dayName}</span>
-                            <span
-                              className={`text-[10px] font-mono px-2 py-0.5 rounded-full font-bold uppercase ${
-                                day.isRest ? 'bg-white/5 text-white/50 border border-white/10' : 'bg-red/10 text-red border border-red/20'
-                              }`}
-                            >
+                            <span className="text-xs font-bold text-white/50 uppercase">{day.dayName}</span>
+                            <span className="text-[10px] font-bold uppercase tracking-wider bg-transparent border-0 text-zinc-900 dark:text-white">
                               {day.intensity}
                             </span>
                           </div>
 
-                          <h3 className="font-bold text-base text-white font-mono mb-1">{day.focusTitle}</h3>
-                          <p className="text-xs text-white/40 font-mono mb-4 flex items-center gap-1.5">
+                          <h3 className="font-bold text-base text-white mb-1">{day.focusTitle}</h3>
+                          <p className="text-xs text-neutral-400 mb-4 flex items-center gap-1.5">
                             <Clock className="w-3.5 h-3.5" />
                             <span>{day.duration}</span>
                           </p>
@@ -685,7 +697,7 @@ function YourPlanWorkspace({
                                           <p className={`text-xs font-bold capitalize truncate transition-colors ${ex.isDone ? 'text-emerald-300' : 'text-white group-hover:text-red'}`}>
                                             {idx + 1}. {cleanExerciseName(ex.name)}
                                           </p>
-                                          <p className="text-[10px] text-white/40 font-mono capitalize">{ex.body_part} • {ex.equipment}</p>
+                                          <p className="text-[10px] text-neutral-400 capitalize">{ex.body_part} • {ex.equipment}</p>
                                         </div>
                                       </div>
 
@@ -693,7 +705,7 @@ function YourPlanWorkspace({
                                       <button
                                         type="button"
                                         onClick={() => handleDeleteExercise(day.dayNumber, ex.id)}
-                                        className="p-1.5 rounded-lg border border-white/5 hover:border-red/40 bg-white/5 hover:bg-red/15 text-white/40 hover:text-red transition-all cursor-pointer shrink-0"
+                                        className="p-1.5 rounded-lg border border-white/5 hover:border-red/40 bg-white/5 hover:bg-red/15 text-neutral-400 hover:text-red transition-all cursor-pointer shrink-0"
                                         title="Delete exercise from this workout"
                                       >
                                         <Trash2 className="w-3.5 h-3.5" />
@@ -702,13 +714,13 @@ function YourPlanWorkspace({
 
                                     {/* Bottom Row: Sets & Reps + Done Button */}
                                     <div className="flex items-center justify-between border-t border-white/5 pt-2">
-                                      <span className="text-[10px] font-mono font-bold text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded">
+                                      <span className="text-[10px] font-bold text-amber-400 bg-transparent border-0">
                                         {ex.sets} Sets × {ex.reps}
                                       </span>
                                       <button
                                         type="button"
                                         onClick={() => handleToggleDone(day.dayNumber, ex.id)}
-                                        className={`px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold uppercase tracking-wider transition-all flex items-center gap-1 cursor-pointer ${
+                                        className={`px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all flex items-center gap-1 cursor-pointer ${
                                           ex.isDone ? 'bg-emerald-500 text-black shadow-md' : 'bg-white/5 border border-white/10 text-white/60 hover:text-white hover:bg-white/10'
                                         }`}
                                       >
@@ -725,9 +737,9 @@ function YourPlanWorkspace({
                                   </div>
                                 ))
                               ) : (
-                                <div className="py-6 text-center text-xs text-white/40 font-mono border border-dashed border-white/10 rounded-xl p-4 space-y-1">
+                                <div className="py-6 text-center text-xs text-neutral-400 border border-dashed border-white/10 rounded-xl p-4 space-y-1">
                                   <p>No exercises scheduled for this day.</p>
-                                  <p className="text-[10px] text-white/30">Add exercises from the 3D Workout Demos library below.</p>
+                                  <p className="text-[10px] text-neutral-400">Add exercises from the 3D Workout Demos library below.</p>
                                 </div>
                               )}
                             </div>
@@ -735,15 +747,15 @@ function YourPlanWorkspace({
                             <div className="py-3 space-y-2.5">
                               <div className="flex items-center gap-2 pb-2 border-b border-white/8">
                                 <Activity className="w-4 h-4 text-emerald-400" />
-                                <span className="text-xs font-mono font-bold text-white uppercase">Rest &amp; Deep Muscle Recovery</span>
+                                <span className="text-xs font-bold text-white uppercase">Rest &amp; Deep Muscle Recovery</span>
                               </div>
                               <div className="space-y-1.5">
                                 {RECOVERY_PILLARS.map((pillar) => (
                                   <div key={pillar.title} className="flex items-start gap-2.5 p-2 rounded-xl bg-white/[0.02] border border-white/5">
                                     <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0 mt-1.5" />
                                     <div>
-                                      <p className="text-[11px] font-bold text-white font-mono">{pillar.title}</p>
-                                      <p className="text-[9px] text-white/50 font-mono">{pillar.subtitle}</p>
+                                      <p className="text-[11px] font-bold text-white">{pillar.title}</p>
+                                      <p className="text-[9px] text-white/50">{pillar.subtitle}</p>
                                     </div>
                                   </div>
                                 ))}
@@ -757,7 +769,7 @@ function YourPlanWorkspace({
                             <button
                               type="button"
                               onClick={() => { setSelectedCategory(day.targetCategory); setActivePlanTab('library'); }}
-                              className="flex-1 py-2 rounded-lg bg-white/5 hover:bg-white/10 text-white/70 hover:text-white text-[11px] font-mono transition-colors text-center flex items-center justify-center gap-1.5 cursor-pointer"
+                              className="flex-1 py-2 rounded-lg bg-white/5 hover:bg-white/10 text-white/70 hover:text-white text-[11px] transition-colors text-center flex items-center justify-center gap-1.5 cursor-pointer"
                             >
                               <Plus className="w-3.5 h-3.5 text-red" />
                               <span>Add from 3D Library</span>
@@ -776,20 +788,20 @@ function YourPlanWorkspace({
               <div className="space-y-6">
                 <div>
                   <h2 className="font-display text-xl font-black uppercase text-white">Targeted Nutrition Blueprint</h2>
-                  <p className="text-xs text-white/50 font-mono mt-0.5">
+                  <p className="text-xs text-white/50 mt-0.5">
                     Calibrated to your {draft.goal} target ({calculatedMetrics.targetCalories} kcal / day).
                   </p>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   {MEAL_BLUEPRINT.map((meal) => (
-                    <div key={meal.badge} className="rounded-2xl border border-white/10 bg-surface p-6 space-y-4">
+                    <div key={meal.badge} className="rounded-2xl border border-white/[0.08] bg-transparent p-6 space-y-4">
                       <div className="flex items-center justify-between pb-3 border-b border-white/8">
-                        <span className={`text-xs font-mono font-bold uppercase ${meal.badgeColor}`}>{meal.badge}</span>
-                        <span className="text-xs font-mono text-white/50 font-bold">{meal.calories}</span>
+                        <span className={`text-xs font-bold uppercase ${meal.badgeColor}`}>{meal.badge}</span>
+                        <span className="text-xs text-white/50 font-bold">{meal.calories}</span>
                       </div>
                       <h3 className="font-bold text-base text-white">{meal.title}</h3>
-                      <ul className="text-xs text-white/60 space-y-2 font-mono">
+                      <ul className="text-xs text-white/60 space-y-2">
                         {meal.items.map((item) => (
                           <li key={item} className="flex items-center gap-2">
                             <span className="w-1.5 h-1.5 rounded-full bg-red" />
@@ -797,7 +809,7 @@ function YourPlanWorkspace({
                           </li>
                         ))}
                       </ul>
-                      <div className="p-2.5 rounded-lg bg-white/5 border border-white/5 text-[11px] font-mono text-white/70 flex justify-between">
+                      <div className="p-2.5 rounded-lg bg-white/5 border border-white/5 text-[11px] text-white/70 flex justify-between">
                         <span>Protein: {meal.macros.protein}</span>
                         <span>Carbs: {meal.macros.carbs}</span>
                         <span>Fats: {meal.macros.fats}</span>
@@ -862,13 +874,13 @@ function YourPlanWorkspace({
 
       {/* TOAST NOTIFICATION FOR ADDED EXERCISES */}
       {addedToastMessage && (
-        <div className="fixed bottom-6 right-6 z-[100001] flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-zinc-900 border border-emerald-500/40 text-white text-xs font-mono shadow-2xl animate-fade-in">
+        <div className="fixed bottom-6 right-6 z-[100001] flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-zinc-900 border border-emerald-500/40 text-white text-xs shadow-2xl animate-fade-in">
           <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
           <span>{addedToastMessage}</span>
           <button
             type="button"
             onClick={() => setAddedToastMessage(null)}
-            className="text-white/40 hover:text-white ml-1 cursor-pointer"
+            className="text-neutral-400 hover:text-white ml-1 cursor-pointer"
           >
             &times;
           </button>
@@ -887,10 +899,10 @@ function YourPlanWorkspace({
         <div className="fixed inset-0 z-[100005] flex flex-col items-center justify-center bg-black/90 backdrop-blur-md animate-fade-in">
           <img src="/assets/logos/thedgym.png" alt="The DGym" className="mb-8 h-12 w-auto object-contain" />
           <QuarterRing className="h-14 w-14 text-red" />
-          <p className="mt-6 text-sm uppercase tracking-[0.25em] font-mono text-white/80 font-bold">
+          <p className="mt-6 text-sm uppercase tracking-[0.25em] text-white/80 font-bold">
             Calibrating Your Athlete Dashboard
           </p>
-          <p className="mt-2 text-xs font-mono text-white/40">
+          <p className="mt-2 text-xs text-neutral-400">
             Building your 7-day personalized training blueprint...
           </p>
         </div>

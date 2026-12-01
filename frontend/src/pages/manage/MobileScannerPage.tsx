@@ -409,7 +409,7 @@ export function MobileScannerPage() {
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <Link
           to="/manage/visits"
-          className="inline-flex items-center gap-2 text-xs font-mono text-white/50 hover:text-white transition-colors"
+          className="inline-flex items-center gap-2 text-xs text-white/50 hover:text-white transition-colors"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Back to Gym Visits</span>
@@ -419,7 +419,7 @@ export function MobileScannerPage() {
           <button
             type="button"
             onClick={() => setSoundMuted((m) => !m)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-white/10 bg-white/5 text-[11px] font-mono text-white/60 hover:text-white transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-white/10 bg-white/5 text-[11px] text-white/60 hover:text-white transition-colors cursor-pointer"
           >
             {soundMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
             <span>{soundMuted ? 'Muted' : 'Sound'}</span>
@@ -431,7 +431,7 @@ export function MobileScannerPage() {
       <div className="space-y-1.5">
         <div className="flex items-center gap-2 flex-wrap">
           <span
-            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono uppercase border ${
+            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] uppercase border ${
               wsConnected
                 ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
                 : 'border-amber-500/30 bg-amber-500/10 text-amber-300'
@@ -441,7 +441,7 @@ export function MobileScannerPage() {
             {wsConnected ? 'Live Sync Connected' : 'Reconnecting...'}
           </span>
           {wakeLockActive && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono uppercase border border-sky-500/30 bg-sky-500/10 text-sky-300">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] uppercase border border-sky-500/30 bg-sky-500/10 text-sky-300">
               Screen Awake
             </span>
           )}
@@ -455,11 +455,11 @@ export function MobileScannerPage() {
       {isPairingActive && (
         <div className="rounded-2xl border border-amber-400/45 bg-amber-500/[0.09] p-4 sm:p-5 space-y-2 shadow-[0_0_28px_rgba(245,158,11,0.14)]">
           <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-widest text-amber-300">
+            <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-amber-300">
               <Sparkles className="w-4 h-4 animate-pulse" />
               <span>Smart Pairing Mode Active</span>
             </span>
-            <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full border border-amber-400/30 bg-amber-500/15 text-amber-200">
+            <span className="text-[10px] uppercase px-2 py-0.5 rounded-full border border-amber-400/30 bg-amber-500/15 text-amber-200">
               Intercepting Next Tap
             </span>
           </div>
@@ -473,7 +473,7 @@ export function MobileScannerPage() {
       )}
 
       {/* Primary NFC Radar Touch Zone */}
-      <div className="rounded-2xl border border-white/10 bg-surface p-6 sm:p-8 flex flex-col items-center text-center space-y-5">
+      <div className="rounded-2xl border border-white/[0.08] bg-transparent p-6 sm:p-8 flex flex-col items-center text-center space-y-5">
         <div className="relative flex items-center justify-center w-28 h-28">
           <div
             ref={radarRingRef}
@@ -485,7 +485,7 @@ export function MobileScannerPage() {
                 ? isPairingActive
                   ? 'border-amber-400/50 bg-amber-500/15 text-amber-300 shadow-[0_0_32px_rgba(245,158,11,0.2)]'
                   : 'border-emerald-400/50 bg-emerald-500/15 text-emerald-400 shadow-[0_0_32px_rgba(16,185,129,0.2)]'
-                : 'border-white/15 bg-white/[0.03] text-white/40'
+                : 'border-white/15 bg-white/[0.03] text-neutral-400'
             }`}
           >
             {isScanning ? (
@@ -516,7 +516,7 @@ export function MobileScannerPage() {
               : 'Web NFC requires Chrome with NFC enabled. You can still test below using manual UID input.'}
           </p>
           {lastScannedRawUid && (
-            <p className="text-[11px] font-mono text-white/40 pt-1">
+            <p className="text-[11px] text-neutral-400 pt-1">
               Last Read UID: <span className="text-white/75">{lastScannedRawUid}</span>
             </p>
           )}
@@ -524,14 +524,14 @@ export function MobileScannerPage() {
 
         {!webNfcSupported && !isSecureOrigin && (
           <div className="w-full max-w-md rounded-xl border border-amber-500/25 bg-amber-500/[0.06] p-4 text-left space-y-2.5">
-            <p className="text-[11px] font-mono uppercase tracking-widest text-amber-300">
+            <p className="text-[11px] uppercase tracking-widest text-amber-300">
               Enable NFC for {currentOrigin}
             </p>
             <div className="grid grid-cols-1 gap-2">
               <button
                 type="button"
                 onClick={() => copyTextSafe(currentOrigin, 'origin')}
-                className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg border border-white/10 bg-black/40 hover:bg-white/10 text-xs font-mono text-white transition-colors cursor-pointer"
+                className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg border border-white/10 bg-black/40 hover:bg-white/10 text-xs text-white transition-colors cursor-pointer"
               >
                 <span className="truncate">1. Copy IP: {currentOrigin}</span>
                 {copiedField === 'origin' ? (
@@ -545,7 +545,7 @@ export function MobileScannerPage() {
                 onClick={() =>
                   copyTextSafe('chrome://flags/#unsafely-treat-insecure-origin-as-secure', 'flag')
                 }
-                className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg border border-white/10 bg-black/40 hover:bg-white/10 text-xs font-mono text-white transition-colors cursor-pointer"
+                className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg border border-white/10 bg-black/40 hover:bg-white/10 text-xs text-white transition-colors cursor-pointer"
               >
                 <span className="truncate">2. Copy Flag Link (Paste in Chrome)</span>
                 {copiedField === 'flag' ? (
@@ -567,7 +567,7 @@ export function MobileScannerPage() {
               <button
                 type="button"
                 onClick={startPhoneNfcScan}
-                className="w-full py-3.5 px-6 rounded-xl bg-red hover:bg-red/85 text-white text-xs font-mono font-bold uppercase tracking-widest transition-all cursor-pointer shadow-[0_0_24px_rgba(239,68,68,0.25)]"
+                className="w-full py-3.5 px-6 rounded-xl bg-red hover:bg-red/85 text-white text-xs font-bold uppercase tracking-widest transition-all cursor-pointer shadow-[0_0_24px_rgba(239,68,68,0.25)]"
               >
                 Start Phone NFC Scanner
               </button>
@@ -575,7 +575,7 @@ export function MobileScannerPage() {
               <button
                 type="button"
                 onClick={stopPhoneNfcScan}
-                className="w-full py-3 px-6 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-white/70 hover:text-white text-xs font-mono uppercase tracking-widest transition-colors cursor-pointer"
+                className="w-full py-3 px-6 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-white/70 hover:text-white text-xs uppercase tracking-widest transition-colors cursor-pointer"
               >
                 Stop Scanner
               </button>
@@ -597,7 +597,7 @@ export function MobileScannerPage() {
           ref={resultCardRef}
           className="rounded-2xl border border-red/50 bg-red/[0.08] p-5 space-y-2"
         >
-          <div className="flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-widest text-red">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-red">
             <ShieldAlert className="w-4 h-4" />
             <span>Action Blocked</span>
           </div>
@@ -647,7 +647,7 @@ export function MobileScannerPage() {
               </div>
               <div>
                 <p
-                  className={`text-[11px] font-mono font-bold uppercase tracking-widest ${
+                  className={`text-[11px] font-bold uppercase tracking-widest ${
                     latestResult.granted
                       ? latestResult.decision === 'granted_check_out' ||
                         latestResult.decision === 'already_checked_out'
@@ -667,7 +667,7 @@ export function MobileScannerPage() {
                 </h3>
               </div>
             </div>
-            <span className="text-[11px] font-mono text-white/40 shrink-0">
+            <span className="text-[11px] text-neutral-400 shrink-0">
               {latestResult.card_uid_masked}
             </span>
           </div>
@@ -675,7 +675,7 @@ export function MobileScannerPage() {
           <p className="text-sm text-white/80 leading-relaxed">{latestResult.reason_message}</p>
 
           {latestResult.plan_name && (
-            <div className="pt-2 border-t border-white/10 flex items-center justify-between text-xs font-mono text-white/60">
+            <div className="pt-2 border-t border-white/10 flex items-center justify-between text-xs text-white/60">
               <span>Plan: {latestResult.plan_name}</span>
               {latestResult.days_remaining !== null && latestResult.granted && (
                 <span className="text-emerald-400">{latestResult.days_remaining}d left</span>
@@ -684,7 +684,7 @@ export function MobileScannerPage() {
           )}
 
           {latestResult.warning_banner && (
-            <div className="pt-2 border-t border-white/10 flex items-center gap-2 text-xs font-mono text-amber-300">
+            <div className="pt-2 border-t border-white/10 flex items-center gap-2 text-xs text-amber-300">
               <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
               <span>{latestResult.warning_banner}</span>
             </div>
@@ -695,14 +695,14 @@ export function MobileScannerPage() {
       {/* Fallback Manual UID Tester */}
       <form
         onSubmit={handleManualSubmit}
-        className="rounded-2xl border border-white/10 bg-surface p-4 sm:p-5 space-y-3"
+        className="rounded-2xl border border-white/[0.08] bg-transparent p-4 sm:p-5 space-y-3"
       >
         <div className="flex items-center justify-between">
-          <label className="text-xs uppercase tracking-widest text-white/40 font-mono flex items-center gap-1.5">
-            <CreditCard className="w-3.5 h-3.5 text-white/40" />
+          <label className="text-xs uppercase tracking-widest text-neutral-400 flex items-center gap-1.5">
+            <CreditCard className="w-3.5 h-3.5 text-neutral-400" />
             <span>Manual / Test Card UID</span>
           </label>
-          <span className="text-[10px] font-mono text-white/30">Fallback Input</span>
+          <span className="text-[10px] text-neutral-400">Fallback Input</span>
         </div>
         <div className="flex items-center gap-2">
           <input
@@ -710,12 +710,12 @@ export function MobileScannerPage() {
             value={manualUid}
             onChange={(e) => setManualUid(e.target.value.toUpperCase())}
             placeholder="e.g. 04:E6:CB:6F:D3:2A:81"
-            className="flex-1 rounded-xl border border-white/15 bg-black/40 px-3.5 py-2.5 text-xs font-mono text-white placeholder-white/30 focus:outline-none focus:border-red"
+            className="flex-1 rounded-xl border border-white/15 bg-black/40 px-3.5 py-2.5 text-xs text-white placeholder-neutral-400 focus:outline-none focus:border-red"
           />
           <button
             type="submit"
             disabled={!manualUid.trim() || processingTap}
-            className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-mono font-bold uppercase tracking-wider text-white transition-colors cursor-pointer disabled:opacity-40"
+            className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold uppercase tracking-wider text-white transition-colors cursor-pointer disabled:opacity-40"
           >
             Submit Tap
           </button>
@@ -724,26 +724,26 @@ export function MobileScannerPage() {
 
       {/* Recent Scans on This Device */}
       {recentResults.length > 0 && (
-        <div className="rounded-2xl border border-white/10 bg-surface p-4 sm:p-5 space-y-3">
-          <p className="text-xs uppercase tracking-widest text-white/40 font-mono">
+        <div className="rounded-2xl border border-white/[0.08] bg-transparent p-4 sm:p-5 space-y-3">
+          <p className="text-xs uppercase tracking-widest text-neutral-400">
             Recent Scans (This Session)
           </p>
           <div className="space-y-2">
             {recentResults.map((item, idx) => (
               <div
                 key={`${item.tapped_at}-${idx}`}
-                className="p-3 rounded-xl border border-white/5 bg-black/25 flex items-center justify-between gap-3"
+                className="p-3 rounded-xl border border-white/[0.08] bg-transparent flex items-center justify-between gap-3"
               >
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-white truncate">
                     {item.member_name ?? 'Unassigned Card'}{' '}
                     {item.member_code ? `(${item.member_code})` : ''}
                   </p>
-                  <p className="text-[11px] font-mono text-white/45 truncate">
+                  <p className="text-[11px] text-neutral-400 truncate">
                     {formatTapBadge(item.decision)}
                   </p>
                 </div>
-                <span className="text-[10px] font-mono text-white/40 shrink-0">
+                <span className="text-[10px] text-neutral-400 shrink-0">
                   {formatPhTime(item.tapped_at, true)}
                 </span>
               </div>

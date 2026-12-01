@@ -1,9 +1,11 @@
 import { useState, useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { Dumbbell } from 'lucide-react'
 import { gsap } from 'gsap'
 import { useGSAP } from '@gsap/react'
 import { api } from '@/services/api'
 import { SEO } from '@/components/ui/SEO'
+import { CollapsibleTablePreview } from '@/components/ui/CollapsibleTablePreview'
 import { CLASS_TYPE_LABELS } from '@/constants/coaches'
 import { SearchableSelect, type SelectOption } from '@/components/ui/SearchableSelect'
 import type { ClassSession, Member, TrainerProfile } from '@/types/auth'
@@ -11,10 +13,10 @@ import type { ClassSession, Member, TrainerProfile } from '@/types/auth'
 // Types & Helpers
 
 const CLASS_STATUS_COLORS: Record<string, string> = {
-  scheduled: 'text-blue-400 bg-blue-400/10 border-blue-400/20',
-  ongoing: 'text-green-400 bg-green-400/10 border-green-400/20',
-  completed: 'text-white/40 bg-white/5 border-white/10',
-  cancelled: 'text-red-400 bg-red-400/10 border-red-400/20',
+  scheduled: 'text-blue-400',
+  ongoing: 'text-emerald-400',
+  completed: 'text-emerald-400',
+  cancelled: 'text-red-400',
 }
 
 // Session Card
@@ -23,10 +25,12 @@ function SessionCard({
   session,
   memberOptions,
   onUpdate,
+  onExpandRequest,
 }: {
   session: ClassSession
   memberOptions: SelectOption[]
   onUpdate: () => void
+  onExpandRequest?: () => void
 }) {
   const [selectedMemberId, setSelectedMemberId] = useState<number | ''>('')
   const [enrollLoading, setEnrollLoading] = useState(false)
@@ -34,7 +38,7 @@ function SessionCard({
   const [expanded, setExpanded] = useState(false)
 
   const capacityPct = Math.min(100, Math.round((session.enrolled_count / session.max_capacity) * 100))
-  const statusClass = CLASS_STATUS_COLORS[session.status] ?? 'text-white/40 bg-white/5 border-white/10'
+  const statusClass = CLASS_STATUS_COLORS[session.status] ?? 'text-neutral-400'
 
   const handleEnroll = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -74,21 +78,21 @@ function SessionCard({
   }
 
   return (
-    <div className="bg-surface border border-white/10 rounded-xl">
-      {/* Card Header */}
-      <div className="p-5">
+    <div className="bg-transparent transition-colors hover:bg-white/[0.02]">
+      {/* Session Row Header */}
+      <div className="py-5 px-1">
         <div className="flex items-start justify-between gap-3">
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap mb-1">
-              <span className={`text-xs font-medium px-2 py-0.5 rounded-full border ${statusClass}`}>
+              <span className={`text-xs font-semibold bg-transparent border-0 ${statusClass}`}>
                 {session.status.toUpperCase()}
               </span>
-              <span className="text-xs text-white/40 bg-white/5 border border-white/10 px-2 py-0.5 rounded-full">
+              <span className="text-xs text-neutral-400 bg-transparent border-0">
                 {CLASS_TYPE_LABELS[session.class_type] ?? session.class_type}
               </span>
             </div>
             <h3 className="text-base font-semibold text-white truncate">{session.name}</h3>
-            <p className="text-xs text-white/40 mt-0.5">
+            <p className="text-xs text-neutral-400 mt-0.5">
               {new Date(session.scheduled_at).toLocaleString('en-PH', {
                 weekday: 'short',
                 month: 'short',
@@ -103,8 +107,13 @@ function SessionCard({
             </p>
           </div>
           <button
-            onClick={() => setExpanded(!expanded)}
-            className="shrink-0 text-xs border border-white/10 text-white/50 hover:text-white px-3 py-1.5 rounded-lg transition-colors"
+            type="button"
+            onClick={() => {
+              const next = !expanded
+              setExpanded(next)
+              if (next) onExpandRequest?.()
+            }}
+            className="shrink-0 text-xs border border-white/10 text-white/50 hover:text-white px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
           >
             {expanded ? 'Collapse' : 'Manage'}
           </button>
@@ -112,7 +121,7 @@ function SessionCard({
 
         {/* Capacity Bar */}
         <div className="mt-4">
-          <div className="flex justify-between text-xs text-white/40 mb-1">
+          <div className="flex justify-between text-xs text-neutral-400 mb-1">
             <span>
               {session.enrolled_count} / {session.max_capacity} enrolled
             </span>
@@ -131,12 +140,12 @@ function SessionCard({
 
       {/* Expanded Panel */}
       {expanded && (
-        <div className="border-t border-white/8 p-5 space-y-4 bg-white/[0.01]">
+        <div className="border-t border-white/[0.08] py-5 px-2 space-y-4 bg-transparent">
           {session.description && <p className="text-sm text-white/50">{session.description}</p>}
 
           {/* Status Controls */}
           <div className="flex flex-wrap gap-2">
-            <p className="text-xs uppercase tracking-widest text-white/30 w-full font-mono">
+            <p className="text-xs uppercase tracking-widest text-neutral-400 w-full">
               Change Status:
             </p>
             {(['scheduled', 'ongoing', 'completed', 'cancelled'] as const).map((s) => (
@@ -183,17 +192,17 @@ function SessionCard({
           {/* Enrollees List */}
           {session.enrollments.length > 0 ? (
             <div className="space-y-1.5 pt-2">
-              <p className="text-xs uppercase tracking-widest text-white/30 font-mono">
+              <p className="text-xs uppercase tracking-widest text-neutral-400">
                 Enrolled Members ({session.enrollments.length}):
               </p>
-              <div className="divide-y divide-white/5 bg-white/[0.02] border border-white/5 rounded-xl overflow-hidden">
+              <div className="divide-y divide-white/[0.08] bg-transparent border-y border-white/[0.08]">
                 {session.enrollments.map((e) => (
                   <div
                     key={e.id}
                     className="flex items-center justify-between gap-3 px-3.5 py-2.5 hover:bg-white/[0.02] transition-colors"
                   >
                     <div className="flex items-center gap-2.5">
-                      <span className="text-xs text-red font-mono font-semibold px-1.5 py-0.5 rounded bg-red/10 border border-red/20">
+                      <span className="text-xs text-red font-semibold px-1.5 py-0.5 rounded bg-red/10 border border-red/20">
                         {e.member_code ?? '—'}
                       </span>
                       <span className="text-sm font-medium text-white">{e.member_name}</span>
@@ -209,7 +218,7 @@ function SessionCard({
               </div>
             </div>
           ) : (
-            <p className="text-xs text-white/30 font-mono">No members enrolled yet.</p>
+            <p className="text-xs text-neutral-400">No members enrolled yet.</p>
           )}
         </div>
       )}
@@ -265,32 +274,32 @@ function CreateSessionModal({
     }
   }
 
-  return (
-    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-zinc-900 border border-white/10 rounded-2xl p-6 w-full max-w-lg space-y-4 max-h-[90vh] overflow-y-auto">
+  return createPortal(
+    <div className="fixed inset-0 z-[99999] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className="portal-overlay bg-zinc-900 border border-white/10 rounded-2xl p-6 w-full max-w-lg space-y-4 max-h-[90vh] overflow-y-auto">
         <div className="flex justify-between items-center">
           <h2 className="text-base font-semibold text-white">Create Class Session</h2>
-          <button onClick={onClose} className="text-white/40 hover:text-white transition-colors">
+          <button onClick={onClose} className="text-neutral-400 hover:text-white transition-colors">
             ✕
           </button>
         </div>
         <form onSubmit={handleSubmit} className="space-y-3.5">
           <div>
-            <label className="text-xs uppercase tracking-widest text-white/40 block mb-1 font-mono">
+            <label className="text-xs uppercase tracking-widest text-neutral-400 block mb-1">
               Class Name *
             </label>
             <input
               required
               value={form.name}
               onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-              className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-white placeholder-white/30 focus:outline-none focus:border-red/50 transition-colors"
+              className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-white placeholder-neutral-400 focus:outline-none focus:border-red/50 transition-colors"
               placeholder="e.g. TABATA — 6:00 PM Evening Session"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
-              <label className="text-xs uppercase tracking-widest text-white/40 block mb-1 font-mono">
+              <label className="text-xs uppercase tracking-widest text-neutral-400 block mb-1">
                 Class Type
               </label>
               <select
@@ -320,7 +329,7 @@ function CreateSessionModal({
           </div>
 
           <div>
-            <label className="text-xs uppercase tracking-widest text-white/40 block mb-1 font-mono">
+            <label className="text-xs uppercase tracking-widest text-neutral-400 block mb-1">
               Date & Time *
             </label>
             <input
@@ -334,7 +343,7 @@ function CreateSessionModal({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-xs uppercase tracking-widest text-white/40 block mb-1 font-mono">
+              <label className="text-xs uppercase tracking-widest text-neutral-400 block mb-1">
                 Duration (mins)
               </label>
               <input
@@ -347,7 +356,7 @@ function CreateSessionModal({
               />
             </div>
             <div>
-              <label className="text-xs uppercase tracking-widest text-white/40 block mb-1 font-mono">
+              <label className="text-xs uppercase tracking-widest text-neutral-400 block mb-1">
                 Max Capacity
               </label>
               <input
@@ -362,26 +371,26 @@ function CreateSessionModal({
           </div>
 
           <div>
-            <label className="text-xs uppercase tracking-widest text-white/40 block mb-1 font-mono">
+            <label className="text-xs uppercase tracking-widest text-neutral-400 block mb-1">
               Location
             </label>
             <input
               value={form.location}
               onChange={(e) => setForm((f) => ({ ...f, location: e.target.value }))}
-              className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-white placeholder-white/30 focus:outline-none focus:border-red/50 transition-colors"
+              className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-white placeholder-neutral-400 focus:outline-none focus:border-red/50 transition-colors"
               placeholder="e.g. Main Floor"
             />
           </div>
 
           <div>
-            <label className="text-xs uppercase tracking-widest text-white/40 block mb-1 font-mono">
+            <label className="text-xs uppercase tracking-widest text-neutral-400 block mb-1">
               Description
             </label>
             <textarea
               rows={2}
               value={form.description}
               onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-              className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-white placeholder-white/30 focus:outline-none focus:border-red/50 transition-colors resize-none"
+              className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-white placeholder-neutral-400 focus:outline-none focus:border-red/50 transition-colors resize-none"
               placeholder="Optional class description…"
             />
           </div>
@@ -406,7 +415,8 @@ function CreateSessionModal({
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 
@@ -419,6 +429,7 @@ export function ManageClassesPage() {
   const [loading, setLoading] = useState(true)
   const [showCreate, setShowCreate] = useState(false)
   const [statusFilter, setStatusFilter] = useState<string>('all')
+  const [isPreviewExpanded, setIsPreviewExpanded] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
 
   const loadData = async () => {
@@ -445,7 +456,13 @@ export function ManageClassesPage() {
 
   useGSAP(() => {
     if (!loading) {
-      gsap.from(containerRef.current, { opacity: 0, y: 20, duration: 0.5, ease: 'power2.out' })
+      gsap.from(containerRef.current, {
+        opacity: 0,
+        y: 20,
+        duration: 0.5,
+        ease: 'power2.out',
+        clearProps: 'transform,opacity',
+      })
     }
   }, { dependencies: [loading] })
 
@@ -475,9 +492,6 @@ export function ManageClassesPage() {
       {/* Header */}
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="text-xs uppercase tracking-widest text-white/40 font-mono mb-1">
-            Group Fitness & Programs
-          </p>
           <h1 className="text-2xl font-bold tracking-tight text-white">Class Sessions</h1>
           <p className="text-sm text-white/50 mt-1">Manage group classes, capacity, and enrollments.</p>
         </div>
@@ -493,11 +507,11 @@ export function ManageClassesPage() {
       <div className="grid grid-cols-3 gap-4">
         {[
           { label: 'Upcoming', value: upcoming, color: 'text-blue-400' },
-          { label: 'Completed', value: completed, color: 'text-white/40' },
+          { label: 'Completed', value: completed, color: 'text-neutral-400' },
           { label: 'Total Enrollments', value: totalEnrolled, color: 'text-white' },
         ].map(({ label, value, color }) => (
-          <div key={label} className="bg-surface border border-white/10 rounded-xl p-4">
-            <p className="text-xs uppercase tracking-widest text-white/40 mb-1 font-mono">{label}</p>
+          <div key={label} className="bg-transparent border border-white/[0.08] rounded-xl p-4">
+            <p className="text-xs uppercase tracking-widest text-neutral-400 mb-1">{label}</p>
             <p className={`text-3xl font-bold ${color}`}>{value}</p>
           </div>
         ))}
@@ -508,11 +522,14 @@ export function ManageClassesPage() {
         {['all', 'scheduled', 'ongoing', 'completed', 'cancelled'].map((s) => (
           <button
             key={s}
-            onClick={() => setStatusFilter(s)}
+            onClick={() => {
+              setStatusFilter(s)
+              setIsPreviewExpanded(false)
+            }}
             className={`text-xs px-3 py-1.5 rounded-lg border transition-colors capitalize ${
               statusFilter === s
                 ? 'bg-white/10 text-white border-white/20'
-                : 'border-white/10 text-white/40 hover:text-white'
+                : 'border-white/10 text-neutral-400 hover:text-white'
             }`}
           >
             {s}
@@ -520,25 +537,36 @@ export function ManageClassesPage() {
         ))}
       </div>
 
-      {/* Session Cards */}
+      {/* Session List */}
       {loading ? (
-        <p className="text-white/40 text-sm">Loading sessions…</p>
+        <p className="text-neutral-400 text-sm">Loading sessions…</p>
       ) : filtered.length === 0 ? (
-        <div className="text-center py-16 text-white/30">
+        <div className="text-center py-16 text-neutral-400">
           <Dumbbell className="w-10 h-10 text-white/25 mx-auto mb-3" aria-hidden="true" />
           <p className="text-sm">No sessions found. Create the first one!</p>
         </div>
       ) : (
-        <div className="space-y-4">
-          {filtered.map((s) => (
-            <SessionCard
-              key={s.id}
-              session={s}
-              memberOptions={memberOptions}
-              onUpdate={loadData}
-            />
-          ))}
-        </div>
+        <CollapsibleTablePreview
+          key={statusFilter}
+          rowCount={filtered.length}
+          minRowsToCollapse={3}
+          collapsedMaxHeight={350}
+          itemLabel="class sessions"
+          expanded={isPreviewExpanded}
+          onExpandedChange={setIsPreviewExpanded}
+        >
+          <div className="divide-y divide-white/[0.08] border-y border-white/[0.08]">
+            {filtered.map((s) => (
+              <SessionCard
+                key={s.id}
+                session={s}
+                memberOptions={memberOptions}
+                onUpdate={loadData}
+                onExpandRequest={() => setIsPreviewExpanded(true)}
+              />
+            ))}
+          </div>
+        </CollapsibleTablePreview>
       )}
 
       {showCreate && (

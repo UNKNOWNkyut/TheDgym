@@ -1,10 +1,20 @@
 import { useState, useEffect, useRef, useCallback, type FormEvent, type ReactNode } from 'react'
 import { Pencil } from 'lucide-react'
+import { AnimatePresence } from 'framer-motion'
 import gsap from 'gsap'
 import { useGSAP } from '@gsap/react'
 import { SEO } from '@/components/ui/SEO'
-import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
+import { CollapsibleTablePreview } from '@/components/ui/CollapsibleTablePreview'
+import {
+  AnimatedTableRow,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/animated-table-rows'
 import { Input } from '@/components/ui/Input'
 import { PaginationControls } from '@/components/ui/PaginationControls'
 import { useAuth } from '@/context/AuthContext'
@@ -49,21 +59,6 @@ const INITIAL_CREATE_FORM: CreateUserFormState = {
   full_name: '',
   phone: '',
   role: 'trainer',
-}
-
-function getRoleBadgeVariant(role: string) {
-  switch (role) {
-    case 'admin':
-      return 'danger' as const
-    case 'trainer':
-      return 'warning' as const
-    case 'member':
-      return 'success' as const
-    case 'user':
-      return 'warning' as const
-    default:
-      return 'info' as const
-  }
 }
 
 function formatUserDate(createdAt: string): string {
@@ -143,7 +138,6 @@ function validateCreateUserForm(form: CreateUserFormState): {
 
 function UserModalShell({
   titleId,
-  eyebrow,
   title,
   subtitle,
   closeLabel,
@@ -153,7 +147,6 @@ function UserModalShell({
   children,
 }: {
   titleId: string
-  eyebrow: string
   title: string
   subtitle?: string
   closeLabel: string
@@ -175,15 +168,14 @@ function UserModalShell({
       <div className="w-full max-w-md rounded-2xl border border-white/10 bg-surface p-6 sm:p-8 shadow-2xl relative">
         <div className="flex items-center justify-between pb-4 border-b border-white/10 mb-6">
           <div className="min-w-0 pr-3">
-            <p className="text-xs uppercase tracking-widest text-white/45">{eyebrow}</p>
             <h2
               id={titleId}
-              className="font-display text-xl font-bold uppercase text-white mt-0.5"
+              className="font-display text-xl font-bold uppercase text-white"
             >
               {title}
             </h2>
             {subtitle && (
-              <p className="text-xs text-white/45 font-mono truncate mt-0.5">{subtitle}</p>
+              <p className="text-xs text-neutral-400 truncate mt-0.5">{subtitle}</p>
             )}
           </div>
           <button
@@ -191,7 +183,7 @@ function UserModalShell({
             aria-label={closeLabel}
             disabled={disabled}
             onClick={onClose}
-            className="p-1.5 rounded-lg text-white/45 hover:text-white hover:bg-white/5 transition-colors cursor-pointer disabled:opacity-40"
+            className="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-white/5 transition-colors cursor-pointer disabled:opacity-40"
           >
             <svg
               className="w-5 h-5"
@@ -276,6 +268,7 @@ export function ManageUsersPage() {
         y: 16,
         duration: 0.4,
         ease: 'power2.out',
+        clearProps: 'transform,opacity',
       })
     },
     { scope: containerRef },
@@ -552,7 +545,6 @@ export function ManageUsersPage() {
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
           <div>
-            <p className="text-xs uppercase tracking-widest text-white/40 mb-1">Access Control</p>
             <h1 className="font-display text-3xl md:text-4xl font-black uppercase tracking-tight text-white">
               Users &amp; Roles
             </h1>
@@ -569,26 +561,26 @@ export function ManageUsersPage() {
 
         {/* Account Summary */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
-          <div className="rounded-xl border border-white/10 bg-surface p-4">
-            <p className="text-[11px] uppercase tracking-widest text-white/45 font-mono">
+          <div className="rounded-xl border border-white/[0.08] bg-transparent p-4">
+            <p className="text-[11px] uppercase tracking-widest text-neutral-400">
               Total Accounts
             </p>
             <p className="text-2xl font-bold text-white mt-1">{users.length}</p>
           </div>
-          <div className="rounded-xl border border-white/10 bg-surface p-4">
-            <p className="text-[11px] uppercase tracking-widest text-white/45 font-mono">
+          <div className="rounded-xl border border-white/[0.08] bg-transparent p-4">
+            <p className="text-[11px] uppercase tracking-widest text-neutral-400">
               Active
             </p>
             <p className="text-2xl font-bold text-green-400 mt-1">{activeCount}</p>
           </div>
-          <div className="rounded-xl border border-white/10 bg-surface p-4">
-            <p className="text-[11px] uppercase tracking-widest text-white/45 font-mono">
+          <div className="rounded-xl border border-white/[0.08] bg-transparent p-4">
+            <p className="text-[11px] uppercase tracking-widest text-neutral-400">
               Disabled
             </p>
             <p className="text-2xl font-bold text-white/75 mt-1">{disabledCount}</p>
           </div>
-          <div className="rounded-xl border border-white/10 bg-surface p-4">
-            <p className="text-[11px] uppercase tracking-widest text-white/45 font-mono">
+          <div className="rounded-xl border border-white/[0.08] bg-transparent p-4">
+            <p className="text-[11px] uppercase tracking-widest text-neutral-400">
               Admins &amp; Coaches
             </p>
             <p className="text-2xl font-bold text-white mt-1">{teamCount}</p>
@@ -599,7 +591,7 @@ export function ManageUsersPage() {
         <div className="flex flex-col sm:flex-row gap-3 mb-4">
           <div className="relative flex-1">
             <svg
-              className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/35"
+              className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -621,7 +613,7 @@ export function ManageUsersPage() {
                 setSearch(e.target.value)
                 setSkip(0)
               }}
-              className="w-full pl-10 pr-4 py-2.5 bg-surface border border-white/10 rounded-lg text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-red/40 transition-colors"
+              className="w-full pl-10 pr-4 py-2.5 bg-surface border border-white/10 rounded-lg text-sm text-white placeholder:text-neutral-400 focus:outline-none focus:border-red/40 transition-colors"
             />
           </div>
 
@@ -672,7 +664,7 @@ export function ManageUsersPage() {
           </select>
         </div>
 
-        <div className="flex items-center justify-between text-xs text-white/45 mb-4 font-mono">
+        <div className="flex items-center justify-between text-xs text-neutral-400 mb-4">
           <span>
             Showing {filteredUsers.length} of {users.length} account{users.length === 1 ? '' : 's'}
           </span>
@@ -721,121 +713,131 @@ export function ManageUsersPage() {
         )}
 
         {/* Users Table */}
-        <div className="border border-white/10 rounded-xl overflow-hidden bg-surface">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-surface-2 border-b border-white/10 text-xs uppercase tracking-wider text-white/45">
-                <tr>
-                  <th className="py-3 px-4">User</th>
-                  <th className="py-3 px-4">Role</th>
-                  <th className="py-3 px-4">Contact</th>
-                  <th className="py-3 px-4">Account Status</th>
-                  <th className="py-3 px-4">Date Registered</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/5">
+        <div className="bg-transparent border-0 rounded-none">
+          <CollapsibleTablePreview
+            rowCount={loading ? 0 : filteredUsers.length}
+            itemLabel="users"
+            collapsedMaxHeight={340}
+          >
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead>User</TableHead>
+                  <TableHead>Role</TableHead>
+                  <TableHead>Contact</TableHead>
+                  <TableHead>Account Status</TableHead>
+                  <TableHead>Date Registered</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {loading ? (
                   Array.from({ length: 4 }).map((_, i) => (
-                    <tr key={i} className="animate-pulse">
-                      <td className="py-4 px-4">
+                    <TableRow key={i} className="animate-pulse hover:bg-transparent">
+                      <TableCell>
                         <div className="h-4 bg-white/5 rounded w-36" />
-                      </td>
-                      <td className="py-4 px-4">
+                      </TableCell>
+                      <TableCell>
                         <div className="h-4 bg-white/5 rounded w-16" />
-                      </td>
-                      <td className="py-4 px-4">
+                      </TableCell>
+                      <TableCell>
                         <div className="h-4 bg-white/5 rounded w-28" />
-                      </td>
-                      <td className="py-4 px-4">
+                      </TableCell>
+                      <TableCell>
                         <div className="h-4 bg-white/5 rounded w-16" />
-                      </td>
-                      <td className="py-4 px-4">
+                      </TableCell>
+                      <TableCell>
                         <div className="h-4 bg-white/5 rounded w-24" />
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))
                 ) : filteredUsers.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="py-12 text-center text-white/45 text-sm">
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell colSpan={5} className="py-12 text-center text-neutral-400 text-sm">
                       {users.length === 0
                         ? 'No user accounts have been registered yet.'
                         : 'No user accounts match your current search or filters.'}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ) : (
-                  filteredUsers.map((u) => {
-                    const isSelf = currentUser?.id === u.id
-                    return (
-                      <tr key={u.id} className="group hover:bg-white/[0.03] transition-colors">
-                        <td className="py-3 px-4">
-                          <div className="flex items-center gap-3">
-                            <div className="w-8 h-8 rounded-full bg-red/10 border border-red/20 flex items-center justify-center text-red text-xs font-bold shrink-0">
-                              {getInitials(u.full_name) || '?'}
-                            </div>
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-2">
-                                <p className="font-semibold text-white truncate">{u.full_name}</p>
-                                {isSelf && (
-                                  <span className="text-[10px] uppercase tracking-wider font-mono px-1.5 py-0.5 rounded bg-white/10 text-white/70 border border-white/10">
-                                    You
-                                  </span>
-                                )}
+                  <AnimatePresence initial={false}>
+                    {filteredUsers.map((u, idx) => {
+                      const isSelf = currentUser?.id === u.id
+                      return (
+                        <AnimatedTableRow
+                          key={u.id}
+                          index={idx}
+                          className="group"
+                        >
+                          <TableCell>
+                            <div className="flex items-center gap-3">
+                              <div className="w-8 h-8 rounded-full bg-red/10 border border-red/20 flex items-center justify-center text-red text-xs font-bold shrink-0">
+                                {getInitials(u.full_name) || '?'}
                               </div>
-                              <p className="text-xs text-white/45 font-mono truncate">{u.email}</p>
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-2">
+                                  <p className="font-semibold text-white truncate">{u.full_name}</p>
+                                  {isSelf && (
+                                    <span className="text-[10px] uppercase tracking-wider text-white/60 bg-transparent border-0">
+                                      You
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-xs text-neutral-400 truncate">{u.email}</p>
+                              </div>
                             </div>
-                          </div>
-                        </td>
-                        <td className="py-3 px-4">
-                          <Badge variant={getRoleBadgeVariant(u.role)}>
-                            {u.role.toUpperCase()}
-                          </Badge>
-                        </td>
-                        <td className="py-3 px-4 text-white/65 text-xs font-mono">
-                          {u.phone || '—'}
-                        </td>
-                        <td className="py-3 px-4">
-                          {u.is_active ? (
-                            <span className="inline-flex items-center gap-1.5 text-xs text-green-400">
-                              <span
-                                className="w-1.5 h-1.5 rounded-full bg-green-400"
-                                aria-hidden="true"
-                              />
-                              Active
+                          </TableCell>
+                          <TableCell>
+                            <span className="text-xs font-medium text-zinc-900 dark:text-white bg-transparent border-0">
+                              {u.role}
                             </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1.5 text-xs text-red-400">
-                              <span
-                                className="w-1.5 h-1.5 rounded-full bg-red-400"
-                                aria-hidden="true"
-                              />
-                              Disabled
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-3 px-4 text-white/45 text-xs font-mono">
-                          <div className="flex items-center justify-between gap-3">
-                            <span>{formatUserDate(u.created_at)}</span>
-                            {currentUser?.role === 'admin' && (
-                              <button
-                                type="button"
-                                onClick={() => openEditModal(u)}
-                                title="Edit user"
-                                aria-label="Edit user"
-                                className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-150 text-zinc-400 hover:text-white hover:bg-zinc-800 p-1.5 rounded-md cursor-pointer"
-                              >
-                                <Pencil className="w-4 h-4" aria-hidden="true" />
-                              </button>
+                          </TableCell>
+                          <TableCell className="text-white/65 text-xs">
+                            {u.phone || '—'}
+                          </TableCell>
+                          <TableCell>
+                            {u.is_active ? (
+                              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                                <span
+                                  className="w-1.5 h-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400"
+                                  aria-hidden="true"
+                                />
+                                Active
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-red-700 dark:text-red-400">
+                                <span
+                                  className="w-1.5 h-1.5 rounded-full bg-red-600 dark:bg-red-400"
+                                  aria-hidden="true"
+                                />
+                                Disabled
+                              </span>
                             )}
-                          </div>
-                        </td>
-                      </tr>
-                    )
-                  })
+                          </TableCell>
+                          <TableCell className="text-neutral-400 text-xs">
+                            <div className="flex items-center justify-between gap-3">
+                              <span>{formatUserDate(u.created_at)}</span>
+                              {currentUser?.role === 'admin' && (
+                                <button
+                                  type="button"
+                                  onClick={() => openEditModal(u)}
+                                  title="Edit user"
+                                  aria-label="Edit user"
+                                  className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-150 text-zinc-400 hover:text-white hover:bg-zinc-800 p-1.5 rounded-md cursor-pointer"
+                                >
+                                  <Pencil className="w-4 h-4" aria-hidden="true" />
+                                </button>
+                              )}
+                            </div>
+                          </TableCell>
+                        </AnimatedTableRow>
+                      )
+                    })}
+                  </AnimatePresence>
                 )}
-              </tbody>
-            </table>
-          </div>
-          <div className="px-4 pb-4">
+              </TableBody>
+            </Table>
+          </CollapsibleTablePreview>
+          <div className="px-4 py-3 border-t border-white/[0.08]">
             <PaginationControls
               skip={skip}
               limit={USERS_PAGE_SIZE}
@@ -854,7 +856,6 @@ export function ManageUsersPage() {
       {showAddModal && (
         <UserModalShell
           titleId="create-user-modal-title"
-          eyebrow="New Account"
           title="Create User"
           closeLabel="Close create user dialog"
           disabled={submitting}
@@ -960,7 +961,6 @@ export function ManageUsersPage() {
       {editingUser && (
         <UserModalShell
           titleId="edit-user-modal-title"
-          eyebrow="Edit Account"
           title="Edit User"
           subtitle={editingUser.email}
           closeLabel="Close edit user dialog"

@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowRight,
+  ArrowUpRight,
   Calendar,
   Check,
   Clock,
@@ -10,23 +10,36 @@ import {
   RefreshCw,
   ShieldAlert,
   TrendingUp,
-  Users,
+  Wallet,
   X,
 } from 'lucide-react';
 import { ClientProgressModal } from '@/components/dashboard/ClientProgressModal';
 import { TrainerInsightsColumn } from '@/components/dashboard/TrainerInsightsColumn';
 import { TrainerSessionNoteModal } from '@/components/dashboard/TrainerSessionNoteModal';
+import { DashboardPeriodToolbar } from '@/components/manage/DashboardPeriodToolbar';
+import {
+  AllocationDonutCard,
+  MiniAreaSparkline,
+  PerformanceAreaChart,
+  type DonutSegment,
+} from '@/components/manage/DashboardPrimitives';
+import {
+  getCurrentMonthFilter,
+  toDateQueryParams,
+  type DateFilterValue,
+} from '@/components/manage/dateFilterUtils';
 import { useAuth } from '@/context/AuthContext';
 import { CLASS_TYPE_LABELS } from '@/constants/coaches';
-import { GYM_INFO } from '@/constants/gymInfo';
 import { api } from '@/services/api';
 import { extractErrorMessage, formatScheduleDateTime as formatDateTimeLabel } from '@/utils/formatters';
 import type {
   AtRiskMemberItem,
   ClassSession,
   MemberStats,
+  PTPaymentStatus,
   PTSession,
   PTSessionStatus,
+  TrainerIncomeSummary,
 } from '@/types/auth';
 
 const ACTIVE_PT_STATUSES = new Set<PTSessionStatus>(['confirmed', 'scheduled']);
@@ -34,33 +47,70 @@ const ACTIVE_PT_STATUSES = new Set<PTSessionStatus>(['confirmed', 'scheduled']);
 const PT_STATUS_STYLE: Record<PTSessionStatus, { label: string; className: string }> = {
   pending: {
     label: 'Pending',
-    className: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+    className: 'text-amber-300',
   },
   confirmed: {
     label: 'Confirmed',
-    className: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+    className: 'text-emerald-300',
   },
   scheduled: {
     label: 'Scheduled',
-    className: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+    className: 'text-emerald-300',
   },
   completed: {
     label: 'Completed',
-    className: 'bg-zinc-800 text-zinc-200 border-zinc-700',
+    className: 'text-emerald-300',
   },
   no_show: {
     label: 'No-Show',
-    className: 'bg-red/15 text-red-300 border-red/30',
+    className: 'text-red-300',
   },
   cancelled: {
     label: 'Cancelled',
-    className: 'bg-zinc-900 text-zinc-500 border-zinc-800',
+    className: 'text-neutral-400',
   },
   rejected: {
     label: 'Declined',
-    className: 'bg-red/10 text-red-300 border-red/20',
+    className: 'text-red-300',
   },
 };
+
+const PT_PAYMENT_STYLE: Record<PTPaymentStatus, { label: string; className: string }> = {
+  paid: {
+    label: 'Paid',
+    className: 'text-emerald-300',
+  },
+  pending: {
+    label: 'Payment Pending',
+    className: 'text-sky-300',
+  },
+  failed: {
+    label: 'Payment Failed',
+    className: 'text-red-300',
+  },
+  unpaid: {
+    label: 'Unpaid',
+    className: 'text-amber-300',
+  },
+};
+
+function formatPhpCurrency(amount: string | number | null | undefined): string {
+  const numeric = Number(amount ?? 0);
+  return new Intl.NumberFormat('en-PH', {
+    style: 'currency',
+    currency: 'PHP',
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  }).format(Number.isFinite(numeric) ? numeric : 0);
+}
+
+function formatCompactPhp(amount: number): string {
+  if (Math.abs(amount) >= 1_000_000) return `₱${(amount / 1_000_000).toFixed(1)}M`;
+  if (Math.abs(amount) >= 1_000) return `₱${(amount / 1_000).toFixed(1)}k`;
+  return `₱${Math.round(amount)}`;
+}
+
+const PACKAGE_DONUT_COLORS = ['#E50913', '#10B981', '#F59E0B', '#60A5FA'] as const;
 
 function sortTrainerAgendaSessions(sessions: PTSession[]): PTSession[] {
   return sessions
@@ -113,24 +163,34 @@ function formatCompletedPtHours(sessions: PTSession[]): string {
 }
 
 const NEUTRAL_ACTION_BTN =
-  'px-2.5 py-1.5 rounded-lg text-xs font-mono border bg-zinc-900 border-zinc-800 text-zinc-300 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
+  'px-2.5 py-1.5 rounded-lg text-xs border bg-zinc-900 border-zinc-800 text-zinc-300 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
 
 export function TrainerDashboard() {
   const { user } = useAuth();
 
+  const [dateFilter, setDateFilter] = useState<DateFilterValue>(() => getCurrentMonthFilter());
   const [scheduleTab, setScheduleTab] = useState<'agenda' | 'requests'>('agenda');
   const [insightsTab, setInsightsTab] = useState<'flags' | 'history'>('flags');
+  const [ptDonutTab, setPtDonutTab] = useState<'packages' | 'recent'>('packages');
+  const [lastUpdatedLabel, setLastUpdatedLabel] = useState<string>(() =>
+    new Date().toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' }),
+  );
 
   const [ptSessions, setPtSessions] = useState<PTSession[]>([]);
   const [classes, setClasses] = useState<ClassSession[]>([]);
   const [atRiskMembers, setAtRiskMembers] = useState<AtRiskMemberItem[]>([]);
   const [memberStats, setMemberStats] = useState<MemberStats | null>(null);
+  const [trainerIncome, setTrainerIncome] = useState<TrainerIncomeSummary | null>(null);
 
   const [hasLoaded, setHasLoaded] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [incomeLoading, setIncomeLoading] = useState(false);
   const [ptError, setPtError] = useState<string | null>(null);
   const [classesError, setClassesError] = useState<string | null>(null);
   const [churnError, setChurnError] = useState<string | null>(null);
+  const [incomeError, setIncomeError] = useState<string | null>(null);
+  const incomeReqIdRef = useRef(0);
+  const initialDateFilterRef = useRef(dateFilter);
 
   const [updatingSessionId, setUpdatingSessionId] = useState<number | null>(null);
   const [actionFeedback, setActionFeedback] = useState<{
@@ -145,55 +205,79 @@ export function TrainerDashboard() {
     memberName?: string;
   } | null>(null);
 
-  const fetchDashboardFeeds = useCallback(async () => {
-    if (!user) return;
-    const [ptRes, classesRes, churnRes, statsRes] = await Promise.allSettled([
-      api.getPTSessions({ trainer_id: user.id, limit: 100 }),
-      api.getClassSessions({ limit: 50 }),
-      api.getChurnMembers({ limit: 30 }),
-      api.getMemberStats(),
-    ]);
+  const fetchDashboardFeeds = useCallback(
+    async (activeFilter: DateFilterValue) => {
+      if (!user) return;
+      const incomeParams = {
+        ...toDateQueryParams(activeFilter),
+        all_time: activeFilter.mode === 'all',
+      };
+      const [ptRes, classesRes, churnRes, statsRes, incomeRes] = await Promise.allSettled([
+        api.getPTSessions({ trainer_id: user.id, limit: 100 }),
+        api.getClassSessions({ limit: 50 }),
+        api.getChurnMembers({ limit: 30 }),
+        api.getMemberStats(),
+        api.getTrainerIncome(incomeParams),
+      ]);
 
-    if (ptRes.status === 'fulfilled') {
-      setPtSessions(ptRes.value);
-      setPtError(null);
-    } else {
-      setPtError(extractErrorMessage(ptRes.reason, 'Unable to load PT sessions.'));
-    }
+      if (ptRes.status === 'fulfilled') {
+        setPtSessions(ptRes.value);
+        setPtError(null);
+      } else {
+        setPtError(extractErrorMessage(ptRes.reason, 'Unable to load PT sessions.'));
+      }
 
-    if (classesRes.status === 'fulfilled') {
-      setClasses(sortCoachClasses(classesRes.value, user.id));
-      setClassesError(null);
-    } else {
-      setClassesError(extractErrorMessage(classesRes.reason, 'Unable to load scheduled classes.'));
-    }
+      if (classesRes.status === 'fulfilled') {
+        setClasses(sortCoachClasses(classesRes.value, user.id));
+        setClassesError(null);
+      } else {
+        setClassesError(extractErrorMessage(classesRes.reason, 'Unable to load scheduled classes.'));
+      }
 
-    if (churnRes.status === 'fulfilled') {
-      setAtRiskMembers(
-        churnRes.value.filter((item) => item.risk_tier === 'HIGH' || item.risk_tier === 'MEDIUM'),
+      if (churnRes.status === 'fulfilled') {
+        setAtRiskMembers(
+          churnRes.value.filter((item) => item.risk_tier === 'HIGH' || item.risk_tier === 'MEDIUM'),
+        );
+        setChurnError(null);
+      } else {
+        setChurnError(extractErrorMessage(churnRes.reason, 'Retention alerts unavailable.'));
+      }
+
+      if (statsRes.status === 'fulfilled') {
+        setMemberStats(statsRes.value);
+      }
+
+      if (incomeRes.status === 'fulfilled') {
+        setTrainerIncome(incomeRes.value);
+        setIncomeError(null);
+      } else {
+        setIncomeError(extractErrorMessage(incomeRes.reason, 'Unable to load PT earnings.'));
+      }
+
+      setLastUpdatedLabel(
+        new Date().toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' }),
       );
-      setChurnError(null);
-    } else {
-      setChurnError(extractErrorMessage(churnRes.reason, 'Retention alerts unavailable.'));
-    }
-
-    if (statsRes.status === 'fulfilled') {
-      setMemberStats(statsRes.value);
-    }
-
-    setHasLoaded(true);
-  }, [user]);
+      setHasLoaded(true);
+    },
+    [user],
+  );
 
   useEffect(() => {
     let active = true;
 
     async function init() {
       if (!user) return;
-      const [ptRes, classesRes, churnRes, statsRes] = await Promise.allSettled([
+      const baseFilter = initialDateFilterRef.current;
+      const incomeParams = {
+        ...toDateQueryParams(baseFilter),
+        all_time: baseFilter.mode === 'all',
+      };
+      const [ptRes, classesRes, churnRes, statsRes, incomeRes] = await Promise.allSettled([
         api.getPTSessions({ trainer_id: user.id, limit: 100 }),
         api.getClassSessions({ limit: 50 }),
         api.getChurnMembers({ limit: 30 }),
         api.getMemberStats(),
+        api.getTrainerIncome(incomeParams),
       ]);
 
       if (!active) return;
@@ -229,6 +313,16 @@ export function TrainerDashboard() {
         setMemberStats(statsRes.value);
       }
 
+      if (incomeRes.status === 'fulfilled') {
+        setTrainerIncome(incomeRes.value);
+        setIncomeError(null);
+      } else {
+        setIncomeError(extractErrorMessage(incomeRes.reason, 'Unable to load PT earnings.'));
+      }
+
+      setLastUpdatedLabel(
+        new Date().toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' }),
+      );
       setHasLoaded(true);
     }
 
@@ -239,10 +333,42 @@ export function TrainerDashboard() {
     };
   }, [user]);
 
+  const handleDateFilterChange = async (next: DateFilterValue) => {
+    setDateFilter(next);
+    if (
+      next.mode === 'custom' &&
+      (!next.startDate || !next.endDate || next.startDate > next.endDate)
+    ) {
+      return;
+    }
+    if (!user) return;
+    const reqId = ++incomeReqIdRef.current;
+    setIncomeLoading(true);
+    try {
+      const res = await api.getTrainerIncome({
+        ...toDateQueryParams(next),
+        all_time: next.mode === 'all',
+      });
+      if (reqId !== incomeReqIdRef.current) return;
+      setTrainerIncome(res);
+      setIncomeError(null);
+      setLastUpdatedLabel(
+        new Date().toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' }),
+      );
+    } catch (err) {
+      if (reqId !== incomeReqIdRef.current) return;
+      setIncomeError(extractErrorMessage(err, 'Unable to load PT earnings.'));
+    } finally {
+      if (reqId === incomeReqIdRef.current) {
+        setIncomeLoading(false);
+      }
+    }
+  };
+
   const handleRefresh = async () => {
     setIsRefreshing(true);
     setActionFeedback(null);
-    await fetchDashboardFeeds();
+    await fetchDashboardFeeds(dateFilter);
     setIsRefreshing(false);
   };
 
@@ -334,97 +460,117 @@ export function TrainerDashboard() {
   const highRiskCount = atRiskMembers.filter((m) => m.risk_tier === 'HIGH').length;
   const isLoading = !hasLoaded || isRefreshing;
 
-  const kpiCards = [
-    {
-      label: 'PT Pipeline',
-      value: isLoading ? 'Loading...' : `${activePtCount} Active`,
-      sub: `${pendingRequests.length} pending approval • ${agendaSessions.length} total non-cancelled`,
-      icon: Calendar,
-    },
-    {
-      label: 'Completed PT Volume',
-      value: isLoading ? 'Loading...' : `${completedSessions.length} Completed`,
-      sub: `${completedHoursLabel} logged coaching time`,
-      icon: Clock,
-    },
-    {
-      label: 'Assigned Group Classes',
-      value: isLoading ? 'Loading...' : `${classes.length} Scheduled`,
-      sub: `${totalClassAthletes} enrolled ${totalClassAthletes === 1 ? 'athlete' : 'athletes'}`,
-      icon: Flame,
-    },
-    {
-      label: 'Retention Alerts',
-      value: churnError ? 'Unavailable' : isLoading ? 'Loading...' : `${atRiskMembers.length} Flagged`,
-      sub: `${highRiskCount} high risk • ${memberStats?.active ?? '—'} active gym members`,
-      icon: ShieldAlert,
-    },
+  const periodIncomeNum = Number(trainerIncome?.total_income ?? 0);
+  const allTimeIncomeNum = Number(trainerIncome?.all_time_income ?? 0);
+  const paidBookingsCount = trainerIncome?.paid_bookings_count ?? 0;
+  const pendingUnpaidCount = trainerIncome?.pending_unpaid_count ?? 0;
+  const periodLabel = trainerIncome?.period_label || dateFilter.label;
+
+  const incomeSparkValues = useMemo(
+    () => (trainerIncome?.trend ?? []).map((p) => Number(p.income || 0)),
+    [trainerIncome],
+  );
+  const incomeSparkLabels = useMemo(
+    () => (trainerIncome?.trend ?? []).map((p) => p.label),
+    [trainerIncome],
+  );
+  const incomePerformancePoints = useMemo(
+    () =>
+      (trainerIncome?.trend ?? []).map((p) => ({
+        label: p.label,
+        primary: Number(p.income || 0),
+      })),
+    [trainerIncome],
+  );
+
+  const packageDonutSegments: DonutSegment[] = useMemo(() => {
+    const items = trainerIncome?.package_breakdown ?? [];
+    const total = items.reduce((s, item) => s + Number(item.revenue || 0), 0);
+    return items.map((pkg, idx) => {
+      const rev = Number(pkg.revenue || 0);
+      return {
+        label: pkg.package_name.replace(/^12 Sessions\s*—\s*/i, ''),
+        displayValue: formatPhpCurrency(rev),
+        numericValue: rev,
+        pct: total > 0 ? Math.round((rev / total) * 100) : 0,
+        color: PACKAGE_DONUT_COLORS[idx % PACKAGE_DONUT_COLORS.length],
+      };
+    });
+  }, [trainerIncome]);
+
+  const pipelineBars = [
+    { label: 'Act', count: activePtCount, active: true },
+    { label: 'Req', count: pendingRequests.length, active: false },
+    { label: 'Unp', count: pendingUnpaidCount, active: false },
+    { label: 'Done', count: completedSessions.length, active: false },
   ];
+  const maxPipelineBar = Math.max(1, ...pipelineBars.map((b) => b.count));
+  const pipelineRatioPct =
+    agendaSessions.length > 0
+      ? Math.round((activePtCount / agendaSessions.length) * 100)
+      : 0;
+
+  const totalSessionsMix = completedSessions.length + Math.max(1, classes.length);
+  const ptVolumeSharePct = Math.round((completedSessions.length / totalSessionsMix) * 100);
+
+  const riskSparkValues = atRiskMembers
+    .slice(0, 12)
+    .map((m) => Math.round(m.churn_probability * 100));
 
   const coachDisplayName = user?.full_name || 'Coach';
 
   return (
-    <div className="min-h-screen bg-[#070709] text-white p-4 sm:p-6 lg:p-8 font-sans">
+    <div className="min-h-screen bg-background text-white p-4 sm:p-6 lg:p-8 font-body">
       <div className="max-w-7xl mx-auto space-y-6">
-        {/* Top Header Banner */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-zinc-800/80">
+        {/* Top Action Header (Capitalio Hierarchy) */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-white/10">
           <div>
-            <div className="flex items-center gap-2.5 mb-1.5 flex-wrap">
-              <span className="px-2 py-0.5 rounded-md text-[10px] font-mono uppercase tracking-wider bg-zinc-800 text-zinc-300 border border-zinc-700">
-                TRAINER COMMAND CENTER
-              </span>
-              <span className="text-xs text-zinc-400 font-mono">
-                {coachDisplayName} • {GYM_INFO.cityRegion}
-              </span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
-              Floor Operations &amp; Athlete Roster
+            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">
+              Trainer Overview
             </h1>
+            <p className="text-xs text-neutral-400 mt-1">
+              <span className="text-neutral-200 font-medium">{coachDisplayName}</span>
+              {' • '}Last updated{' '}
+              <span className="text-neutral-200 font-medium">Today, {lastUpdatedLabel}</span>
+              {' • '}All values in <span className="text-neutral-200 font-medium">PHP</span>
+              {' • '}Scope: <span className="text-neutral-200 font-medium">{periodLabel}</span>
+            </p>
           </div>
 
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <button
-              type="button"
-              disabled={isRefreshing}
-              onClick={handleRefresh}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-zinc-800 bg-zinc-900/90 hover:bg-zinc-800 text-zinc-300 hover:text-white text-xs font-mono transition-colors cursor-pointer disabled:opacity-50"
-              title="Refresh Coaching Feeds"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
-              <span>Refresh</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => openLoggerForSession(upNextSession)}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-red hover:bg-red-hover text-white text-xs font-semibold uppercase tracking-wider font-mono transition-all shadow-[0_0_15px_rgba(229,32,26,0.28)] cursor-pointer"
-            >
-              <Dumbbell className="w-4 h-4" />
-              <span>Session Notes Logger</span>
-            </button>
-            <Link
-              to="/manage/pt-sessions"
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-zinc-800 bg-zinc-900/90 hover:bg-zinc-800 text-zinc-300 hover:text-white text-xs font-mono transition-colors"
-            >
-              <Calendar className="w-4 h-4 text-zinc-400" />
-              <span>PT Schedule</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-            <Link
-              to="/manage/members"
-              className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-zinc-800 bg-zinc-900/90 hover:bg-zinc-800 text-zinc-300 hover:text-white text-xs font-mono transition-colors"
-              title="Member Directory"
-            >
-              <Users className="w-4 h-4 text-zinc-400" />
-              <span className="hidden md:inline">Members</span>
-            </Link>
-          </div>
+          <DashboardPeriodToolbar
+            value={dateFilter}
+            onChange={(next) => void handleDateFilterChange(next)}
+            allowAll
+            extraActions={
+              <>
+                <button
+                  type="button"
+                  disabled={isRefreshing}
+                  onClick={handleRefresh}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-white/[0.08] bg-transparent hover:bg-white/[0.06] text-neutral-300 hover:text-white text-xs transition-colors cursor-pointer disabled:opacity-50"
+                  title="Refresh Coaching Feeds"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+                  <span>Refresh</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openLoggerForSession(upNextSession)}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-red hover:bg-red-hover text-white text-xs font-semibold transition-all shadow-[0_0_20px_rgba(229,9,19,0.22)] cursor-pointer"
+                >
+                  <Dumbbell className="w-3.5 h-3.5" />
+                  <span>Session Notes Logger</span>
+                </button>
+              </>
+            }
+          />
         </div>
 
         {/* Action Feedback Banner */}
         {actionFeedback && (
           <div
             role={actionFeedback.type === 'error' ? 'alert' : 'status'}
-            className={`px-4 py-3 rounded-xl border text-xs font-mono flex items-center justify-between gap-3 ${
+            className={`px-4 py-3 rounded-xl border text-xs flex items-center justify-between gap-3 ${
               actionFeedback.type === 'error'
                 ? 'border-red/30 bg-red/10 text-red-200'
                 : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200'
@@ -442,44 +588,290 @@ export function TrainerDashboard() {
           </div>
         )}
 
-        {/* 1. COMPACT KPI STRIP */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {kpiCards.map((card) => {
-            const Icon = card.icon;
-            return (
-              <div
-                key={card.label}
-                className="rounded-2xl border border-zinc-800/80 bg-zinc-950/80 px-4 py-3.5"
-              >
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-[11px] uppercase font-mono tracking-widest text-zinc-400">
-                    {card.label}
-                  </span>
-                  <div className="w-7 h-7 rounded-lg bg-zinc-900 border border-zinc-800 flex items-center justify-center text-zinc-400">
-                    <Icon className="w-3.5 h-3.5" />
-                  </div>
-                </div>
-                <p className="text-xl sm:text-2xl font-black font-mono text-white leading-tight">
-                  {card.value}
-                </p>
-                <p className="text-[11px] text-zinc-400 mt-0.5 font-mono">{card.sub}</p>
+        {/* 1. TOP 4 CAPITALIO-STYLE KPI CARDS */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          {/* Card 1: PT Income / Earnings */}
+          <div className="rounded-2xl border border-white/[0.08] bg-transparent hover:border-white/20 p-5 flex flex-col justify-between min-w-0 gap-4 transition-colors">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-body text-xs font-medium text-neutral-400">
+                  PT Income / Earnings
+                </span>
+                <span className="w-8 h-8 rounded-lg bg-white/[0.04] border border-white/10 flex items-center justify-center text-neutral-300">
+                  <Wallet className="w-4 h-4" aria-hidden="true" />
+                </span>
               </div>
-            );
-          })}
+              <div className="flex flex-wrap items-baseline gap-2 min-w-0">
+                <p className="font-body text-2xl font-bold tracking-tight text-white tabular-nums truncate">
+                  {incomeError && !trainerIncome
+                    ? 'Unavailable'
+                    : isLoading || incomeLoading
+                      ? '...'
+                      : formatPhpCurrency(periodIncomeNum)}
+                </p>
+                <span className="font-body text-xs font-medium text-emerald-400 tabular-nums">
+                  {paidBookingsCount} paid
+                </span>
+              </div>
+              <p className="text-[11px] text-neutral-400 tabular-nums truncate">
+                All-time {formatPhpCurrency(allTimeIncomeNum)}
+              </p>
+            </div>
+            <MiniAreaSparkline
+              values={incomeSparkValues}
+              labels={incomeSparkLabels}
+              color="#10B981"
+              ariaLabel="PT income trend sparkline"
+            />
+          </div>
+
+          {/* Card 2: Active PT Pipeline */}
+          <div className="rounded-2xl border border-white/[0.08] bg-transparent hover:border-white/20 p-5 flex flex-col justify-between min-w-0 gap-4 transition-colors">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-body text-xs font-medium text-neutral-400">
+                  Active PT Pipeline
+                </span>
+                <span className="w-8 h-8 rounded-lg bg-white/[0.04] border border-white/10 flex items-center justify-center text-neutral-300">
+                  <Calendar className="w-4 h-4" aria-hidden="true" />
+                </span>
+              </div>
+              <div className="flex flex-wrap items-baseline gap-2 min-w-0">
+                <p className="font-body text-2xl font-bold tracking-tight text-white tabular-nums">
+                  {isLoading ? '...' : `${activePtCount} Active`}
+                </p>
+                <span className="font-body text-xs font-medium text-amber-300 tabular-nums">
+                  {pendingRequests.length} pending
+                </span>
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              <div>
+                <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-red transition-all duration-300"
+                    style={{ width: `${Math.max(4, pipelineRatioPct)}%` }}
+                  />
+                </div>
+                <div className="flex items-center justify-between text-[11px] text-neutral-400 mt-1.5 tabular-nums">
+                  <span>{pendingUnpaidCount} unpaid bookings</span>
+                  <span>{agendaSessions.length} total</span>
+                </div>
+              </div>
+              <div className="grid grid-cols-4 items-end gap-1.5 h-8">
+                {pipelineBars.map((bar) => {
+                  const pct =
+                    bar.count > 0 ? Math.max(22, Math.round((bar.count / maxPipelineBar) * 100)) : 14;
+                  return (
+                    <div
+                      key={bar.label}
+                      className="h-full flex items-end"
+                      title={`${bar.label}: ${bar.count}`}
+                    >
+                      <div
+                        style={{ height: `${pct}%` }}
+                        className={`w-full rounded-xs ${bar.active ? 'bg-red' : 'bg-white/12'}`}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Card 3: Completed PT Volume */}
+          <div className="rounded-2xl border border-white/[0.08] bg-transparent hover:border-white/20 p-5 flex flex-col justify-between min-w-0 gap-4 transition-colors">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-body text-xs font-medium text-neutral-400">
+                  Completed PT Volume
+                </span>
+                <span className="w-8 h-8 rounded-lg bg-white/[0.04] border border-white/10 flex items-center justify-center text-neutral-300">
+                  <Clock className="w-4 h-4" aria-hidden="true" />
+                </span>
+              </div>
+              <div className="flex flex-wrap items-baseline gap-2 min-w-0">
+                <p className="font-body text-2xl font-bold tracking-tight text-white tabular-nums">
+                  {isLoading ? '...' : `${completedSessions.length} Completed`}
+                </p>
+                <span className="font-body text-xs text-neutral-400 tabular-nums">
+                  {completedHoursLabel}
+                </span>
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              <div className="h-2 w-full rounded-full bg-white/10 overflow-hidden flex gap-0.5">
+                <div
+                  className="h-full rounded-l-full bg-red transition-all duration-300"
+                  style={{ width: `${Math.max(10, ptVolumeSharePct)}%` }}
+                />
+                <div className="h-full flex-1 rounded-r-full bg-emerald-400/90" />
+              </div>
+              <div className="space-y-1 font-body text-xs tabular-nums">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-neutral-300 truncate">
+                    <span className="w-2 h-2 rounded-xs bg-red shrink-0" aria-hidden="true" />
+                    PT Sessions
+                  </span>
+                  <span className="font-semibold text-white shrink-0">
+                    {completedSessions.length} done
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-neutral-300 truncate">
+                    <span className="w-2 h-2 rounded-xs bg-emerald-400 shrink-0" aria-hidden="true" />
+                    Group Classes
+                  </span>
+                  <span className="font-semibold text-white shrink-0">
+                    {classes.length} • {totalClassAthletes} enrolled
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Card 4: Retention Flags */}
+          <div className="rounded-2xl border border-white/[0.08] bg-transparent hover:border-white/20 p-5 flex flex-col justify-between min-w-0 gap-4 transition-colors">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-body text-xs font-medium text-neutral-400">
+                  Retention Flags
+                </span>
+                <span className="w-8 h-8 rounded-lg bg-white/[0.04] border border-white/10 flex items-center justify-center text-neutral-300">
+                  <ShieldAlert className="w-4 h-4" aria-hidden="true" />
+                </span>
+              </div>
+              <div className="flex flex-wrap items-baseline gap-2 min-w-0">
+                <p className="font-body text-2xl font-bold tracking-tight text-white tabular-nums">
+                  {churnError ? 'Unavailable' : isLoading ? '...' : `${atRiskMembers.length} Flagged`}
+                </p>
+                <span className="font-body text-xs font-medium text-amber-300 tabular-nums">
+                  {highRiskCount} high risk
+                </span>
+              </div>
+              <p className="text-[11px] text-neutral-400 tabular-nums truncate">
+                {memberStats?.active ?? '—'} active gym members
+              </p>
+            </div>
+            <MiniAreaSparkline
+              values={riskSparkValues}
+              color="#F59E0B"
+              ariaLabel="Member churn risk distribution"
+            />
+          </div>
         </div>
 
-        {/* 2. 2-COLUMN BENTO GRID */}
+        {/* 2. PRIMARY 2-COLUMN CAPITALIO ANALYTICS ROW */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+          {/* Left (~67% / 8 cols): PT Earnings Performance Area Chart */}
+          <div className="lg:col-span-8 rounded-2xl border border-white/[0.08] bg-transparent p-5 flex flex-col justify-between gap-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="font-display text-base sm:text-lg font-bold text-white">
+                  PT Earnings Performance
+                </h2>
+                <p className="font-body text-xs text-neutral-400">
+                  {periodLabel} • Confirmed via Online Checkout
+                </p>
+              </div>
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <span className="bg-transparent border-0 font-body text-xs font-semibold text-emerald-300 tabular-nums">
+                  {paidBookingsCount} Paid • {formatPhpCurrency(periodIncomeNum)}
+                </span>
+                <Link
+                  to="/manage/pt-sessions"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-white/[0.08] bg-transparent hover:bg-white/[0.06] font-body text-xs font-medium text-neutral-200 hover:text-white transition-colors"
+                >
+                  <span>PT Schedule</span>
+                  <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </Link>
+              </div>
+            </div>
+
+            {incomeError ? (
+              <div className="h-64 rounded-xl border border-red/25 bg-red/10 flex items-center justify-center px-4 text-xs text-red-200">
+                {incomeError}
+              </div>
+            ) : (
+              <PerformanceAreaChart
+                points={incomePerformancePoints}
+                primaryLabel="PT Earnings"
+                primaryColor="#10B981"
+                formatValue={(n) => formatPhpCurrency(n)}
+                formatCompact={formatCompactPhp}
+                emptyMessage={`No paid PT package transactions recorded in ${periodLabel}.`}
+                loading={isLoading || incomeLoading}
+              />
+            )}
+          </div>
+
+          {/* Right (~33% / 4 cols): PT Package Breakdown / Recent Paid Donut */}
+          <div className="lg:col-span-4">
+            <AllocationDonutCard
+              title="PT Package Breakdown"
+              subtitle={periodLabel}
+              statusBadge={
+                paidBookingsCount > 0
+                  ? { label: `${paidBookingsCount} Paid`, tone: 'emerald' }
+                  : { label: 'No Paid', tone: 'neutral' }
+              }
+              tabs={[
+                { id: 'packages', label: 'Packages' },
+                { id: 'recent', label: 'Recent Paid' },
+              ]}
+              activeTab={ptDonutTab}
+              onTabChange={(id) => setPtDonutTab(id as 'packages' | 'recent')}
+              centerValue={formatCompactPhp(periodIncomeNum)}
+              centerLabel="PT Revenue"
+              segments={packageDonutSegments}
+              loading={isLoading || incomeLoading}
+              emptyMessage={`No paid PT packages in ${periodLabel}.`}
+              footerContent={
+                ptDonutTab === 'recent' ? (
+                  <div className="space-y-2.5">
+                    {!trainerIncome || trainerIncome.recent_payments.length === 0 ? (
+                      <p className="text-xs text-neutral-400 py-8 text-center">
+                        No recent paid PT transactions in {periodLabel}.
+                      </p>
+                    ) : (
+                      trainerIncome.recent_payments.slice(0, 5).map((pay) => (
+                        <div
+                          key={pay.id}
+                          className="p-3 rounded-xl border border-white/8 bg-background flex items-center justify-between gap-2 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-white font-semibold truncate">{pay.member_name}</p>
+                            <p className="text-[11px] text-neutral-400 truncate">
+                              {pay.package_name}
+                            </p>
+                          </div>
+                          <span className="font-semibold text-emerald-300 shrink-0 tabular-nums">
+                            {formatPhpCurrency(pay.paid_amount)}
+                          </span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                ) : undefined
+              }
+            />
+          </div>
+        </div>
+
+        {/* 3. OPERATIONAL SCHEDULE & COACHING BENTO GRID */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* LEFT COLUMN (7 cols) — UNIFIED SCHEDULE HUB */}
+          {/* LEFT COLUMN (7 cols) — UNIFIED SCHEDULE HUB & GROUP CLASSES */}
           <div className="lg:col-span-7 space-y-6">
-            <div className="rounded-2xl border border-zinc-800/80 bg-zinc-950/80 p-5 space-y-4">
+            <div className="rounded-2xl border border-white/[0.08] bg-transparent p-5 space-y-4">
               {/* Hub Header & Tab Switcher */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-zinc-800/80">
-                <div className="inline-flex items-center p-1 rounded-xl bg-zinc-900 border border-zinc-800 w-fit">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-white/[0.08]">
+                <div className="inline-flex items-center p-1 rounded-xl bg-transparent border border-white/[0.08] w-fit">
                   <button
                     type="button"
                     onClick={() => setScheduleTab('agenda')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-mono uppercase tracking-wider transition-colors cursor-pointer flex items-center gap-2 ${
+                    className={`px-3 py-1.5 rounded-lg text-xs uppercase tracking-wider transition-colors cursor-pointer flex items-center gap-2 ${
                       scheduleTab === 'agenda'
                         ? 'bg-zinc-800 text-white font-semibold'
                         : 'text-zinc-400 hover:text-zinc-200'
@@ -491,7 +883,7 @@ export function TrainerDashboard() {
                   <button
                     type="button"
                     onClick={() => setScheduleTab('requests')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-mono uppercase tracking-wider transition-colors cursor-pointer flex items-center gap-2 ${
+                    className={`px-3 py-1.5 rounded-lg text-xs uppercase tracking-wider transition-colors cursor-pointer flex items-center gap-2 ${
                       scheduleTab === 'requests'
                         ? 'bg-zinc-800 text-white font-semibold'
                         : 'text-zinc-400 hover:text-zinc-200'
@@ -506,7 +898,7 @@ export function TrainerDashboard() {
 
                 <Link
                   to="/manage/pt-sessions"
-                  className="text-xs font-mono text-zinc-400 hover:text-white transition-colors"
+                  className="text-xs text-zinc-400 hover:text-white transition-colors"
                 >
                   Open Full Roster →
                 </Link>
@@ -514,11 +906,11 @@ export function TrainerDashboard() {
 
               {ptError ? (
                 <div className="p-4 rounded-xl border border-red/25 bg-red/10 flex items-center justify-between gap-3">
-                  <p className="text-xs font-mono text-red-200">{ptError}</p>
+                  <p className="text-xs text-red-200">{ptError}</p>
                   <button
                     type="button"
                     onClick={handleRefresh}
-                    className="px-3 py-1.5 rounded-lg bg-zinc-900 border border-zinc-700 text-xs font-mono text-white cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg bg-zinc-900 border border-zinc-700 text-xs text-white cursor-pointer"
                   >
                     Retry
                   </button>
@@ -534,20 +926,22 @@ export function TrainerDashboard() {
                 </div>
               ) : scheduleTab === 'agenda' ? (
                 agendaSessions.length === 0 ? (
-                  <p className="text-xs text-zinc-400 py-6 text-center font-mono">
+                  <p className="text-xs text-zinc-400 py-6 text-center">
                     No active or completed 1-on-1 PT sessions assigned to you yet.
                   </p>
                 ) : (
                   <div className="space-y-3">
                     {agendaSessions.map((sess) => {
                       const statusMeta = PT_STATUS_STYLE[sess.status];
+                      const paymentMeta =
+                        PT_PAYMENT_STYLE[sess.payment_status || 'unpaid'] ?? PT_PAYMENT_STYLE.unpaid;
                       const isActive = ACTIVE_PT_STATUSES.has(sess.status);
                       const isBusy = updatingSessionId === sess.id;
 
                       return (
                         <div
                           key={sess.id}
-                          className={`p-4 rounded-xl border border-zinc-800/80 bg-zinc-900/40 transition-colors hover:border-zinc-700 ${
+                          className={`p-4 rounded-xl border border-white/[0.08] bg-transparent transition-colors hover:border-white/20 ${
                             !isActive ? 'opacity-80' : ''
                           }`}
                         >
@@ -561,11 +955,18 @@ export function TrainerDashboard() {
                                   {sess.member_name || sess.member_code || `Member #${sess.member_id}`}
                                 </Link>
                                 <span
-                                  className={`text-[10px] uppercase font-mono px-2 py-0.5 rounded-md border ${statusMeta.className}`}
+                                  className={`text-[10px] font-semibold uppercase tracking-wider bg-transparent border-0 ${statusMeta.className}`}
                                 >
                                   {statusMeta.label}
                                 </span>
-                                <span className="text-[11px] font-mono text-zinc-400">
+                                <span
+                                  className={`text-[10px] font-semibold uppercase tracking-wider bg-transparent border-0 ${paymentMeta.className}`}
+                                >
+                                  {sess.payment_status === 'paid' && sess.price_php
+                                    ? `Paid • ${formatPhpCurrency(sess.price_php)}`
+                                    : paymentMeta.label}
+                                </span>
+                                <span className="text-[11px] text-zinc-400">
                                   {formatDateTimeLabel(sess.scheduled_at)} • {sess.duration_minutes}m
                                 </span>
                               </div>
@@ -576,7 +977,7 @@ export function TrainerDashboard() {
                                 </p>
                               )}
                               {sess.coach_notes && (
-                                <p className="text-xs text-zinc-300 font-mono bg-zinc-950/70 border border-zinc-800 rounded-lg px-2.5 py-1.5 mt-1">
+                                <p className="text-xs text-zinc-300 bg-transparent border border-white/[0.08] rounded-lg px-2.5 py-1.5 mt-1">
                                   Coach Notes: {sess.coach_notes}
                                 </p>
                               )}
@@ -615,7 +1016,7 @@ export function TrainerDashboard() {
                                     memberName: sess.member_name || sess.member_code || undefined,
                                   })
                                 }
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-mono border border-red/30 bg-red/10 text-red hover:bg-red hover:text-white transition-colors cursor-pointer"
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs border border-red/30 bg-red/10 text-red hover:bg-red hover:text-white transition-colors cursor-pointer"
                               >
                                 <TrendingUp className="w-3.5 h-3.5" />
                                 <span>View Progress</span>
@@ -637,17 +1038,19 @@ export function TrainerDashboard() {
                   </div>
                 )
               ) : pendingRequests.length === 0 ? (
-                <p className="text-xs text-zinc-400 py-6 text-center font-mono">
+                <p className="text-xs text-zinc-400 py-6 text-center">
                   No pending 1-on-1 coaching requests awaiting approval.
                 </p>
               ) : (
                 <div className="space-y-3">
                   {pendingRequests.map((req) => {
                     const isBusy = updatingSessionId === req.id;
+                    const reqPaymentMeta =
+                      PT_PAYMENT_STYLE[req.payment_status || 'unpaid'] ?? PT_PAYMENT_STYLE.unpaid;
                     return (
                       <div
                         key={req.id}
-                        className="p-4 rounded-xl border border-zinc-800/80 bg-zinc-900/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                        className="p-4 rounded-xl border border-white/[0.08] bg-transparent flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                       >
                         <div className="space-y-1 min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
@@ -657,11 +1060,18 @@ export function TrainerDashboard() {
                             >
                               {req.member_name || req.member_code || `Member #${req.member_id}`}
                             </Link>
-                            <span className="text-[10px] font-mono px-2 py-0.5 rounded-md border bg-amber-500/10 text-amber-300 border-amber-500/20 uppercase">
+                            <span className="text-[10px] font-semibold text-amber-300 uppercase tracking-wider bg-transparent border-0">
                               Pending
                             </span>
+                            <span
+                              className={`text-[10px] font-semibold uppercase tracking-wider bg-transparent border-0 ${reqPaymentMeta.className}`}
+                            >
+                              {req.payment_status === 'paid' && req.price_php
+                                ? `Paid • ${formatPhpCurrency(req.price_php)}`
+                                : reqPaymentMeta.label}
+                            </span>
                           </div>
-                          <p className="text-zinc-400 text-xs font-mono">
+                          <p className="text-zinc-400 text-xs">
                             {formatDateTimeLabel(req.scheduled_at)} • {req.duration_minutes} mins
                           </p>
                           {req.notes && (
@@ -678,7 +1088,7 @@ export function TrainerDashboard() {
                                 memberName: req.member_name || req.member_code || undefined,
                               })
                             }
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-mono border border-red/30 bg-red/10 text-red hover:bg-red hover:text-white transition-colors cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs border border-red/30 bg-red/10 text-red hover:bg-red hover:text-white transition-colors cursor-pointer"
                           >
                             <TrendingUp className="w-3.5 h-3.5" />
                             <span>View Progress</span>
@@ -708,26 +1118,26 @@ export function TrainerDashboard() {
             </div>
 
             {/* Assigned Group Classes Card */}
-            <div className="rounded-2xl border border-zinc-800/80 bg-zinc-950/80 p-5 space-y-3">
-              <div className="flex items-center justify-between pb-3 border-b border-zinc-800/80">
+            <div className="rounded-2xl border border-white/[0.08] bg-transparent p-5 space-y-3">
+              <div className="flex items-center justify-between pb-3 border-b border-white/[0.08]">
                 <div className="flex items-center gap-2">
                   <Flame className="w-4 h-4 text-orange-400" />
-                  <h2 className="text-xs font-mono uppercase tracking-widest text-zinc-300 font-semibold">
-                    Your Upcoming Group Classes
+                  <h2 className="text-xs uppercase tracking-widest text-zinc-300 font-semibold">
+                    Your Upcoming Group Classes ({classes.length} • {totalClassAthletes} Enrolled)
                   </h2>
                 </div>
                 <Link
                   to="/manage/classes"
-                  className="text-xs font-mono text-zinc-400 hover:text-white transition-colors"
+                  className="text-xs text-zinc-400 hover:text-white transition-colors"
                 >
                   Manage Classes →
                 </Link>
               </div>
 
               {classesError ? (
-                <p className="text-xs font-mono text-red-200">{classesError}</p>
+                <p className="text-xs text-red-200">{classesError}</p>
               ) : classes.length === 0 ? (
-                <p className="text-xs font-mono text-zinc-400 py-3">
+                <p className="text-xs text-zinc-400 py-3">
                   No upcoming group classes currently assigned to {coachDisplayName}.
                 </p>
               ) : (
@@ -735,21 +1145,21 @@ export function TrainerDashboard() {
                   {classes.map((cls) => (
                     <div
                       key={cls.id}
-                      className="p-3.5 rounded-xl border border-zinc-800/80 bg-zinc-900/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                      className="p-3.5 rounded-xl border border-white/[0.08] bg-transparent flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="text-sm font-semibold text-white">{cls.name}</span>
-                          <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 border border-zinc-700 uppercase">
+                          <span className="text-[10px] px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 border border-zinc-700 uppercase">
                             {CLASS_TYPE_LABELS[cls.class_type] || cls.class_type}
                           </span>
                         </div>
-                        <p className="text-xs font-mono text-zinc-400 mt-0.5">
+                        <p className="text-xs text-zinc-400 mt-0.5">
                           {formatDateTimeLabel(cls.scheduled_at)} • {cls.duration_minutes} mins
                           {cls.location ? ` • ${cls.location}` : ''}
                         </p>
                       </div>
-                      <span className="text-xs font-mono text-emerald-400 shrink-0">
+                      <span className="text-xs text-emerald-400 shrink-0">
                         {cls.enrolled_count} / {cls.max_capacity} Enrolled
                       </span>
                     </div>

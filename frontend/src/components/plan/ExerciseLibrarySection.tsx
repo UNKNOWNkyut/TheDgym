@@ -59,19 +59,19 @@ export function ExerciseLibrarySection({
       {/* Search & Category Filter */}
       <div className="flex flex-col sm:flex-row gap-4 items-stretch sm:items-center justify-between">
         <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 text-white/40 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => handleSearchChange(e.target.value)}
             placeholder="Search by exercise name, body part, equipment..."
-            className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-white/10 bg-surface text-sm text-white placeholder-white/30 outline-none focus:border-red transition-colors"
+            className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-white/10 bg-surface text-sm text-white placeholder-neutral-400 outline-none focus:border-red transition-colors"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => handleSearchChange('')}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-white/40 hover:text-white"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-white"
             >
               <X className="w-4 h-4" />
             </button>
@@ -85,7 +85,7 @@ export function ExerciseLibrarySection({
               key={cat.id}
               type="button"
               onClick={() => handleCategoryClick(cat.id)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-mono font-medium whitespace-nowrap transition-colors cursor-pointer ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                 selectedCategory === cat.id
                   ? 'bg-red text-white'
                   : 'bg-white/5 text-white/50 hover:bg-white/10 hover:text-white'
@@ -99,21 +99,21 @@ export function ExerciseLibrarySection({
 
       {/* Grid of 3D Exercise Cards (10 Horizontal x 4 Vertical = 40 Per Page) */}
       {loadingExercises ? (
-        <div className="py-20 text-center font-mono text-white/40 space-y-3">
+        <div className="py-20 text-center text-neutral-400 space-y-3">
           <div className="w-8 h-8 border-2 border-red border-t-transparent rounded-full animate-spin mx-auto" />
           <p>Loading 3D animated exercises...</p>
         </div>
       ) : filteredExercises.length === 0 ? (
         <div className="py-16 text-center rounded-2xl border border-dashed border-white/10 p-8 space-y-2">
           <Dumbbell className="w-8 h-8 text-white/20 mx-auto" />
-          <p className="text-sm text-white/60 font-mono">No matching exercises found.</p>
+          <p className="text-sm text-white/60">No matching exercises found.</p>
           <button
             type="button"
             onClick={() => {
               handleSearchChange('');
               onSelectCategory('all');
             }}
-            className="text-xs text-red hover:underline font-mono"
+            className="text-xs text-red hover:underline"
           >
             Clear search filters
           </button>
@@ -125,7 +125,7 @@ export function ExerciseLibrarySection({
             {paginatedExercises.map((ex) => (
               <div
                 key={ex.id}
-                className="group rounded-xl border border-white/10 bg-surface overflow-hidden hover:border-red/40 hover:bg-surface-2 transition-all flex flex-col justify-between shadow-md relative"
+                className="group rounded-xl border border-white/[0.08] bg-transparent overflow-hidden hover:border-red/40 hover:bg-white/[0.03] transition-all flex flex-col justify-between relative"
               >
                 {/* GIF Container (Click to Preview Modal) */}
                 <div
@@ -138,7 +138,7 @@ export function ExerciseLibrarySection({
                     className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
                     loading="lazy"
                   />
-                  <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded text-[8px] font-mono uppercase font-bold bg-black/85 text-white/80 border border-white/10">
+                  <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded text-[8px] uppercase font-bold bg-black/85 text-white/80 border border-white/10">
                     {ex.body_part}
                   </span>
                 </div>
@@ -155,7 +155,7 @@ export function ExerciseLibrarySection({
                     >
                       {cleanExerciseName(ex.name)}
                     </h4>
-                    <p className="text-[9px] text-white/40 font-mono capitalize truncate mt-0.5">
+                    <p className="text-[9px] text-neutral-400 capitalize truncate mt-0.5">
                       {ex.equipment}
                     </p>
                   </div>
@@ -168,7 +168,7 @@ export function ExerciseLibrarySection({
                         e.stopPropagation();
                         onPromptAddExercise(ex);
                       }}
-                      className="w-full py-1 px-1.5 rounded-lg bg-red/10 hover:bg-red/20 text-red border border-red/20 hover:border-red/40 text-[10px] font-mono font-bold uppercase transition-all flex items-center justify-center gap-1 cursor-pointer"
+                      className="w-full py-1 px-1.5 rounded-lg bg-red/10 hover:bg-red/20 text-red border border-red/20 hover:border-red/40 text-[10px] font-bold uppercase transition-all flex items-center justify-center gap-1 cursor-pointer"
                       title="Add to a scheduled workout day"
                     >
                       <Plus className="w-3 h-3" />
@@ -181,8 +181,8 @@ export function ExerciseLibrarySection({
           </div>
 
           {/* Pagination Controls */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-white/10 font-mono text-xs">
-            <span className="text-white/40">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-white/10 text-xs">
+            <span className="text-neutral-400">
               Showing{' '}
               <strong className="text-white">
                 {(activePage - 1) * ITEMS_PER_PAGE + 1}

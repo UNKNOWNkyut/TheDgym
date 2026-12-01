@@ -88,7 +88,7 @@ function DrumRollColumn<T extends number | string>({
 
   return (
     <div className="space-y-1.5 text-center flex-1">
-      <label className="text-[10px] font-mono uppercase text-white/40 font-bold block">{label}</label>
+      <label className="text-[10px] uppercase text-neutral-400 font-bold block">{label}</label>
       <div
         ref={containerRef}
         onMouseDown={handleMouseDown}
@@ -101,7 +101,7 @@ function DrumRollColumn<T extends number | string>({
           <div
             key={String(item)}
             onClick={() => { if (!hasMovedRef.current) onSelect(item); }}
-            className={`py-2 text-sm font-mono rounded-lg cursor-pointer transition-all ${
+            className={`py-2 text-sm rounded-lg cursor-pointer transition-all ${
               item === selectedItem ? 'bg-red text-white font-bold shadow-md' : 'text-white/50 hover:bg-white/5 hover:text-white'
             }`}
           >
@@ -131,7 +131,7 @@ function WizardStepFooter({
       <button
         type="button"
         onClick={onBack}
-        className={`inline-flex items-center gap-1.5 px-4 ${compact ? 'py-2.5' : 'py-3'} rounded-xl bg-white/5 hover:bg-white/10 text-white/70 text-xs font-mono font-bold uppercase transition-colors`}
+        className={`inline-flex items-center gap-1.5 px-4 ${compact ? 'py-2.5' : 'py-3'} rounded-xl bg-white/5 hover:bg-white/10 text-white/70 text-xs font-bold uppercase transition-colors`}
       >
         <ChevronLeft className="w-4 h-4" />
         <span>Back</span>
@@ -139,7 +139,7 @@ function WizardStepFooter({
       <button
         type="button"
         onClick={onNext}
-        className={`inline-flex items-center gap-2 ${compact ? 'px-5 py-2.5' : 'px-6 py-3'} rounded-xl bg-red hover:bg-red-hover text-white text-xs font-mono font-bold uppercase tracking-wider transition-all shadow-lg`}
+        className={`inline-flex items-center gap-2 ${compact ? 'px-5 py-2.5' : 'px-6 py-3'} rounded-xl bg-red hover:bg-red-hover text-white text-xs font-bold uppercase tracking-wider transition-all shadow-lg`}
       >
         <span>{nextLabel}</span>
         {sparkle ? <Sparkles className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
@@ -208,7 +208,7 @@ function TailoringAnimationStep({ onComplete }: { onComplete: () => void }) {
             className="transition-all duration-100 drop-shadow-[0_0_8px_rgba(239,68,68,0.7)]"
           />
         </svg>
-        <div className="absolute inset-0 flex flex-col items-center justify-center font-mono">
+        <div className="absolute inset-0 flex flex-col items-center justify-center">
           <span className="text-2xl font-black text-white">{tailorProgress}%</span>
           <span className="text-[9px] uppercase tracking-widest text-red font-bold">ANALYZING</span>
         </div>
@@ -216,16 +216,16 @@ function TailoringAnimationStep({ onComplete }: { onComplete: () => void }) {
 
       <div className="space-y-1">
         <h2 className="text-2xl font-black uppercase text-white tracking-tight">Tailoring Experience...</h2>
-        <p className="text-xs text-white/50 font-mono">Synthesizing biometric parameters and building your exercise catalog.</p>
+        <p className="text-xs text-white/50">Synthesizing biometric parameters and building your exercise catalog.</p>
       </div>
 
       {/* 4 Process Checklist items */}
-      <div className="max-w-md mx-auto space-y-3 text-left font-mono">
+      <div className="max-w-md mx-auto space-y-3 text-left">
         {tasks.map((task) => (
           <div
             key={task.label}
             className={`p-3 rounded-xl border flex items-center justify-between transition-all ${
-              task.done ? 'border-emerald-500/30 bg-emerald-500/5 text-white' : 'border-white/5 bg-white/[0.01] text-white/30'
+              task.done ? 'border-emerald-500/30 bg-emerald-500/5 text-white' : 'border-white/5 bg-white/[0.01] text-neutral-400'
             }`}
           >
             <span className="text-xs">{task.label}</span>
@@ -286,16 +286,16 @@ export function PlanOnboardingWizard({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl max-h-[92vh] overflow-y-auto rounded-3xl border border-white/15 bg-[#0f0f13] p-5 sm:p-6 shadow-2xl space-y-4 relative"
+        className="w-full max-w-xl max-h-[92vh] overflow-y-auto rounded-3xl border border-white/15 bg-surface p-5 sm:p-6 shadow-2xl space-y-4 relative"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Bar with Step Indicator & Close X Button */}
         {wizardStep <= 7 && (
           <div className="flex items-center justify-between pb-3 border-b border-white/10">
             <div className="flex items-center gap-2">
-              <span className="text-xs font-mono font-bold text-red uppercase">Step {wizardStep} of 7</span>
+              <span className="text-xs font-bold text-red uppercase">Step {wizardStep} of 7</span>
               <span className="text-white/20">|</span>
-              <span className="text-xs font-mono text-white/40">Personalization</span>
+              <span className="text-xs text-neutral-400">Personalization</span>
             </div>
             <button
               type="button"
@@ -313,7 +313,7 @@ export function PlanOnboardingWizard({
           <div className="space-y-6">
             <div>
               <h2 className="text-2xl font-black uppercase text-white tracking-tight">What is your birthday?</h2>
-              <p className="text-xs text-white/50 font-mono mt-1">
+              <p className="text-xs text-white/50 mt-1">
                 Used to calculate basal metabolic rate (BMR) and recommended recovery windows.
               </p>
             </div>
@@ -333,7 +333,7 @@ export function PlanOnboardingWizard({
               </div>
 
               {/* Selected Preview Line */}
-              <div className="text-center font-mono text-xs text-white/60 pt-2 border-t border-white/5">
+              <div className="text-center text-xs text-white/60 pt-2 border-t border-white/5">
                 Selected: <strong className="text-white">{MONTH_NAMES[birthMonth - 1]} {birthDay}, {birthYear}</strong>
               </div>
             </div>
@@ -342,7 +342,7 @@ export function PlanOnboardingWizard({
               <button
                 type="button"
                 onClick={() => onChangeStep(2)}
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-red hover:bg-red-hover text-white text-xs font-mono font-bold uppercase tracking-wider transition-all cursor-pointer shadow-lg"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-red hover:bg-red-hover text-white text-xs font-bold uppercase tracking-wider transition-all cursor-pointer shadow-lg"
               >
                 <span>Next</span>
                 <ChevronRight className="w-4 h-4" />
@@ -356,7 +356,7 @@ export function PlanOnboardingWizard({
           <div className="space-y-6">
             <div>
               <h2 className="text-2xl font-black uppercase text-white tracking-tight">What is your weight?</h2>
-              <p className="text-xs text-white/50 font-mono mt-1">
+              <p className="text-xs text-white/50 mt-1">
                 Select your current bodyweight to customize strength standards and macros.
               </p>
             </div>
@@ -369,7 +369,7 @@ export function PlanOnboardingWizard({
                     key={unit}
                     type="button"
                     onClick={() => onPatchDraft({ weightUnit: unit })}
-                    className={`px-5 py-2 rounded-lg text-xs font-mono font-bold uppercase transition-all ${
+                    className={`px-5 py-2 rounded-lg text-xs font-bold uppercase transition-all ${
                       weightUnit === unit ? 'bg-red text-white shadow-md' : 'text-white/50 hover:text-white'
                     }`}
                   >
@@ -380,8 +380,8 @@ export function PlanOnboardingWizard({
 
               {/* Huge Number Display */}
               <div className="py-2">
-                <span className="text-5xl font-black font-mono text-white tracking-tight">{displayWeight}</span>
-                <span className="text-lg font-mono text-red font-bold ml-2">{weightUnit}</span>
+                <span className="text-5xl font-black text-white tracking-tight">{displayWeight}</span>
+                <span className="text-lg text-red font-bold ml-2">{weightUnit}</span>
               </div>
 
               {/* Horizontal Scroll Slider */}
@@ -395,7 +395,7 @@ export function PlanOnboardingWizard({
                   onChange={(e) => onChangeWeightDisplay(Number(e.target.value))}
                   className="w-full h-2 rounded-lg bg-white/10 accent-red cursor-pointer"
                 />
-                <div className="flex justify-between text-[10px] font-mono text-white/30">
+                <div className="flex justify-between text-[10px] text-neutral-400">
                   <span>{weightUnit === 'kg' ? '40 kg' : '88 lbs'}</span>
                   <span className="text-white/50">Slide Left or Right</span>
                   <span>{weightUnit === 'kg' ? '160 kg' : '350 lbs'}</span>
@@ -412,7 +412,7 @@ export function PlanOnboardingWizard({
           <div className="space-y-6">
             <div>
               <h2 className="text-2xl font-black uppercase text-white tracking-tight">What is your height?</h2>
-              <p className="text-xs text-white/50 font-mono mt-1">
+              <p className="text-xs text-white/50 mt-1">
                 Used to establish your baseline BMI and leverage biomechanics.
               </p>
             </div>
@@ -425,7 +425,7 @@ export function PlanOnboardingWizard({
                     key={unit}
                     type="button"
                     onClick={() => onPatchDraft({ heightUnit: unit })}
-                    className={`px-5 py-2 rounded-lg text-xs font-mono font-bold uppercase transition-all ${
+                    className={`px-5 py-2 rounded-lg text-xs font-bold uppercase transition-all ${
                       heightUnit === unit ? 'bg-red text-white shadow-md' : 'text-white/50 hover:text-white'
                     }`}
                   >
@@ -438,13 +438,13 @@ export function PlanOnboardingWizard({
               <div className="py-2">
                 {heightUnit === 'cm' ? (
                   <>
-                    <span className="text-5xl font-black font-mono text-white tracking-tight">{heightCm}</span>
-                    <span className="text-lg font-mono text-red font-bold ml-2">cm</span>
+                    <span className="text-5xl font-black text-white tracking-tight">{heightCm}</span>
+                    <span className="text-lg text-red font-bold ml-2">cm</span>
                   </>
                 ) : (
                   <>
-                    <span className="text-5xl font-black font-mono text-white tracking-tight">{feet}' {inches}"</span>
-                    <span className="text-xs font-mono text-white/40 block mt-1">({heightCm} cm)</span>
+                    <span className="text-5xl font-black text-white tracking-tight">{feet}' {inches}"</span>
+                    <span className="text-xs text-neutral-400 block mt-1">({heightCm} cm)</span>
                   </>
                 )}
               </div>
@@ -460,7 +460,7 @@ export function PlanOnboardingWizard({
                   onChange={(e) => onPatchDraft({ heightCm: Number(e.target.value) })}
                   className="w-full h-2 rounded-lg bg-white/10 accent-red cursor-pointer"
                 />
-                <div className="flex justify-between text-[10px] font-mono text-white/30">
+                <div className="flex justify-between text-[10px] text-neutral-400">
                   <span>130 cm (4'3")</span>
                   <span className="text-white/50">Slide Left or Right</span>
                   <span>220 cm (7'3")</span>
@@ -477,7 +477,7 @@ export function PlanOnboardingWizard({
           <div className="space-y-6">
             <div>
               <h2 className="text-2xl font-black uppercase text-white tracking-tight">What is your top goal?</h2>
-              <p className="text-xs text-white/50 font-mono mt-1">
+              <p className="text-xs text-white/50 mt-1">
                 Your workout rep ranges and caloric surplus/deficit will be tuned around this.
               </p>
             </div>
@@ -500,7 +500,7 @@ export function PlanOnboardingWizard({
                       </div>
                       <div>
                         <h3 className="font-bold text-base text-white">{item.title}</h3>
-                        <p className="text-xs text-white/50 font-mono mt-0.5">{item.desc}</p>
+                        <p className="text-xs text-white/50 mt-0.5">{item.desc}</p>
                       </div>
                     </div>
                     <div className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 ${isSelected ? 'border-red bg-red text-white' : 'border-white/20'}`}>
@@ -522,7 +522,7 @@ export function PlanOnboardingWizard({
               <h2 className="text-2xl font-black uppercase text-white tracking-tight">
                 How much training experience do you have?
               </h2>
-              <p className="text-xs text-white/50 font-mono mt-1">
+              <p className="text-xs text-white/50 mt-1">
                 Dictates workout volume, exercise complexity, and recovery speed.
               </p>
             </div>
@@ -540,7 +540,7 @@ export function PlanOnboardingWizard({
                   >
                     <div>
                       <h3 className="font-bold text-base text-white">{lvl.title}</h3>
-                      <p className="text-xs text-red font-mono font-semibold mt-0.5">{lvl.sub}</p>
+                      <p className="text-xs text-red font-semibold mt-0.5">{lvl.sub}</p>
                     </div>
                     <div className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 ${isSelected ? 'border-red bg-red text-white' : 'border-white/20'}`}>
                       {isSelected && <Check className="w-3.5 h-3.5" />}
@@ -561,7 +561,7 @@ export function PlanOnboardingWizard({
               <h2 className="text-xl sm:text-2xl font-black uppercase text-white tracking-tight">
                 Select the areas you want to focus on
               </h2>
-              <p className="text-[11px] sm:text-xs text-white/50 font-mono mt-0.5">
+              <p className="text-[11px] sm:text-xs text-white/50 mt-0.5">
                 Click the muscle bellies on the anatomical athletic models or toggle the buttons below.
               </p>
             </div>
@@ -578,7 +578,7 @@ export function PlanOnboardingWizard({
                     key={opt.id}
                     type="button"
                     onClick={() => onToggleFocus(opt.id)}
-                    className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-mono font-bold uppercase transition-all cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold uppercase transition-all cursor-pointer ${
                       isSelected ? 'bg-red text-white shadow-[0_0_10px_rgba(239,68,68,0.4)]' : 'bg-white/5 text-white/60 hover:text-white hover:bg-white/10'
                     }`}
                   >
@@ -597,7 +597,7 @@ export function PlanOnboardingWizard({
           <div className="space-y-6">
             <div>
               <h2 className="text-2xl font-black uppercase text-white tracking-tight">How often do you workout?</h2>
-              <p className="text-xs text-red font-mono font-semibold mt-1">
+              <p className="text-xs text-red font-semibold mt-1">
                 We recommend training at least 3 days a week for better results.
               </p>
             </div>
@@ -615,7 +615,7 @@ export function PlanOnboardingWizard({
                   >
                     <div>
                       <h3 className="font-bold text-sm text-white">{opt.label}</h3>
-                      <p className="text-[11px] text-white/40 font-mono mt-0.5">{opt.sub}</p>
+                      <p className="text-[11px] text-neutral-400 mt-0.5">{opt.sub}</p>
                     </div>
                     <div className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 ${isSelected ? 'border-red bg-red text-white' : 'border-white/20'}`}>
                       {isSelected && <Check className="w-3.5 h-3.5" />}
@@ -650,7 +650,7 @@ export function PlanOnboardingWizard({
                 <Sparkles className="w-6 h-6" />
               </div>
               <h2 className="text-3xl font-black uppercase text-white tracking-tight">Your Custom Setup is Ready!</h2>
-              <p className="text-xs text-white/50 font-mono">
+              <p className="text-xs text-white/50">
                 Here is your calibrated biometric assessment based on your answers.
               </p>
             </div>
@@ -660,15 +660,15 @@ export function PlanOnboardingWizard({
               {/* Bento Box 1: Your Weight (Downward Sloping Gradient Line) */}
               <div className="rounded-2xl border border-white/10 bg-surface p-5 space-y-3 flex flex-col justify-between">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-mono font-bold uppercase tracking-wider text-white/40">Your Weight</span>
-                  <span className="text-[10px] font-mono font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded">{goal}</span>
+                  <span className="text-xs font-bold uppercase tracking-wider text-neutral-400">Your Weight</span>
+                  <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded">{goal}</span>
                 </div>
 
                 <div>
-                  <p className="text-3xl font-mono font-black text-white">
+                  <p className="text-3xl font-black text-white">
                     {displayWeight} <span className="text-sm font-normal text-white/50">{weightUnit}</span>
                   </p>
-                  <p className="text-[11px] font-mono text-white/40 mt-0.5">
+                  <p className="text-[11px] text-neutral-400 mt-0.5">
                     Projected Week 4: <strong className="text-emerald-400">{calculatedMetrics.projectedW4Weight} {weightUnit}</strong>
                   </p>
                 </div>
@@ -686,7 +686,7 @@ export function PlanOnboardingWizard({
                     <circle cx="5" cy="10" r="4.5" fill="#ef4444" stroke="#ffffff" strokeWidth="2" />
                     <circle cx="235" cy="42" r="4.5" fill="#10b981" stroke="#ffffff" strokeWidth="2" />
                   </svg>
-                  <div className="flex justify-between text-[10px] font-mono text-white/40 border-t border-white/10 pt-1 mt-1">
+                  <div className="flex justify-between text-[10px] text-neutral-400 border-t border-white/10 pt-1 mt-1">
                     <span className="text-red font-bold">Today ({displayWeight} {weightUnit})</span>
                     <span className="text-emerald-400 font-bold">Week 4 ({calculatedMetrics.projectedW4Weight} {weightUnit})</span>
                   </div>
@@ -695,27 +695,27 @@ export function PlanOnboardingWizard({
 
               {/* Bento Box 2: About You (Height, Weight, 1RM, BMI Gauge) */}
               <div className="rounded-2xl border border-white/10 bg-surface p-5 space-y-3 flex flex-col justify-between">
-                <span className="text-xs font-mono font-bold uppercase tracking-wider text-white/40">About You</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-neutral-400">About You</span>
 
-                <div className="grid grid-cols-3 gap-2 font-mono text-center py-1 border-y border-white/8">
+                <div className="grid grid-cols-3 gap-2 text-center py-1 border-y border-white/8">
                   <div>
-                    <p className="text-[9px] text-white/40 uppercase">Height</p>
+                    <p className="text-[9px] text-neutral-400 uppercase">Height</p>
                     <p className="text-xs font-bold text-white">{heightCm} cm</p>
                   </div>
                   <div>
-                    <p className="text-[9px] text-white/40 uppercase">Weight</p>
+                    <p className="text-[9px] text-neutral-400 uppercase">Weight</p>
                     <p className="text-xs font-bold text-white">{weightKg} kg</p>
                   </div>
                   <div>
-                    <p className="text-[9px] text-white/40 uppercase">1RM</p>
+                    <p className="text-[9px] text-neutral-400 uppercase">1RM</p>
                     <p className="text-xs font-bold text-emerald-400">{calculatedMetrics.estimatedBench1RM} kg</p>
                   </div>
                 </div>
 
                 {/* BMI Gradient Line with White Circle Marker */}
                 <div>
-                  <div className="flex justify-between text-[11px] font-mono mb-1.5">
-                    <span className="text-white/40">Total BMI</span>
+                  <div className="flex justify-between text-[11px] mb-1.5">
+                    <span className="text-neutral-400">Total BMI</span>
                     <span className="font-bold text-white">{calculatedMetrics.bmi}</span>
                   </div>
 
@@ -727,7 +727,7 @@ export function PlanOnboardingWizard({
                     />
                   </div>
 
-                  <div className="flex justify-between text-[9px] font-mono text-white/40 mt-1">
+                  <div className="flex justify-between text-[9px] text-neutral-400 mt-1">
                     <span>Underweight</span>
                     <span className="text-emerald-400 font-semibold">Normal</span>
                     <span>Overweight</span>
@@ -741,7 +741,7 @@ export function PlanOnboardingWizard({
               <button
                 type="button"
                 onClick={onStartNow}
-                className="w-full py-3.5 rounded-2xl bg-red hover:bg-red-hover text-white text-sm font-mono font-bold uppercase tracking-wider transition-all shadow-[0_0_20px_rgba(239,68,68,0.4)] flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full py-3.5 rounded-2xl bg-red hover:bg-red-hover text-white text-sm font-bold uppercase tracking-wider transition-all shadow-[0_0_20px_rgba(239,68,68,0.4)] flex items-center justify-center gap-2 cursor-pointer"
               >
                 <span>Start Now</span>
                 <ArrowRight className="w-4 h-4" />
@@ -749,7 +749,7 @@ export function PlanOnboardingWizard({
               <button
                 type="button"
                 onClick={() => onChangeStep(1)}
-                className="w-full py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-white/50 hover:text-white text-xs font-mono transition-colors cursor-pointer"
+                className="w-full py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-white/50 hover:text-white text-xs transition-colors cursor-pointer"
               >
                 Re-calibrate Personalization
               </button>

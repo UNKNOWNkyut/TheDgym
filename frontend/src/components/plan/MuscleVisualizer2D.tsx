@@ -340,7 +340,7 @@ export function MuscleVisualizer2D({ selectedFocus, onToggleFocus }: MuscleVisua
 
       {/* Footer Status Pill */}
       <div className="w-full flex items-center justify-center pt-1.5 border-t border-white/10">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-white/80 text-[11px] font-mono font-medium">
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-white/80 text-[11px] font-medium">
           <span className="w-2 h-2 rounded-full bg-red-500 inline-block shadow-[0_0_6px_rgba(239,68,68,0.7)]" />
           <span>
             {selectedLabels.length > 0

@@ -24,32 +24,64 @@ const DURATION_OPTIONS = [60, 90] as const
 const STATUS_BADGES: Record<string, { label: string; style: string }> = {
   pending: {
     label: 'Pending Approval',
-    style: 'text-amber-400 bg-amber-400/10 border-amber-400/20',
+    style: 'text-amber-400',
   },
   confirmed: {
     label: 'Confirmed',
-    style: 'text-green-400 bg-green-400/10 border-green-400/20',
+    style: 'text-emerald-400',
   },
   scheduled: {
     label: 'Scheduled',
-    style: 'text-blue-400 bg-blue-400/10 border-blue-400/20',
+    style: 'text-blue-400',
   },
   rejected: {
     label: 'Declined',
-    style: 'text-red-400 bg-red-400/10 border-red-400/20',
+    style: 'text-red-400',
   },
   completed: {
     label: 'Completed',
-    style: 'text-white/60 bg-white/5 border-white/10',
+    style: 'text-emerald-400',
   },
   cancelled: {
     label: 'Cancelled',
-    style: 'text-white/50 bg-white/5 border-white/10',
+    style: 'text-neutral-400',
   },
   no_show: {
     label: 'No Show',
-    style: 'text-orange-400 bg-orange-400/10 border-orange-400/20',
+    style: 'text-orange-400',
   },
+}
+
+const PAYMENT_BADGES: Record<string, { label: string; style: string }> = {
+  paid: {
+    label: 'Paid',
+    style: 'text-emerald-400',
+  },
+  pending: {
+    label: 'Payment Pending',
+    style: 'text-sky-400',
+  },
+  failed: {
+    label: 'Payment Failed',
+    style: 'text-red-400',
+  },
+  unpaid: {
+    label: 'Payment Required',
+    style: 'text-amber-300',
+  },
+}
+
+const PENDING_CHECKOUT_STORAGE_KEY = 'dgym_pending_xendit_checkout'
+
+function savePendingCheckout(invoiceId: string, externalId?: string): void {
+  try {
+    sessionStorage.setItem(
+      PENDING_CHECKOUT_STORAGE_KEY,
+      JSON.stringify({ invoiceId, externalId: externalId ?? null }),
+    )
+  } catch {
+    // Ignore storage unavailability
+  }
 }
 
 function toLocalDateInputValue(date: Date): string {
@@ -130,10 +162,16 @@ function BookTrainerContent() {
   const [notes, setNotes] = useState<string>('')
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
+  const [payingId, setPayingId] = useState<number | null>(null)
   const [cancellingId, setCancellingId] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [successMsg, setSuccessMsg] = useState<string | null>(null)
-  const [activeTab, setActiveTab] = useState<'book' | 'history'>('book')
+  const [activeTab, setActiveTab] = useState<'book' | 'history'>(() =>
+    searchParams.get('tab') === 'history' ? 'history' : 'book',
+  )
+
+  const selectedPkg =
+    OFFICIAL_PT_PACKAGES.find((p) => p.id === selectedPackageId) ?? OFFICIAL_PT_PACKAGES[0]
 
   const containerRef = useRef<HTMLDivElement>(null)
   const initialPackageRef = useRef(initialPackage)
@@ -198,29 +236,54 @@ function BookTrainerContent() {
     setSuccessMsg(null)
 
     try {
-      const selectedPkg = OFFICIAL_PT_PACKAGES.find((p) => p.id === selectedPackageId)
-      const packagePrefix = selectedPkg ? `[PT Session — ${selectedPkg.name}]` : ''
-      const combinedNotes = [packagePrefix, notes.trim()]
-        .filter(Boolean)
-        .join(' ')
-        .trim()
-        .slice(0, 1000)
-
-      await api.bookPTSession({
+      const res = await api.createPTPaymentCheckout({
         trainer_id: selectedTrainer,
+        package_id: selectedPackageId,
         scheduled_at: bookingDate.toISOString(),
         duration_minutes: duration,
-        notes: combinedNotes || undefined,
+        notes: notes.trim() || undefined,
       })
-      setSuccessMsg('Your booking request has been submitted! Waiting for instructor approval.')
+
+      if (res?.invoice_url) {
+        if (res.invoice_id) {
+          savePendingCheckout(res.invoice_id, res.external_id)
+        }
+        window.location.assign(res.invoice_url)
+        return
+      }
+
+      setSuccessMsg('Your booking request has been created. Complete payment in My Bookings.')
       setNotes('')
       const updatedBookings = await api.getMyBookings()
       setMyBookings(updatedBookings)
       setActiveTab('history')
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Unable to submit booking.')
+      setError(err instanceof Error ? err.message : 'Unable to initiate PT checkout.')
     } finally {
       setSubmitting(false)
+    }
+  }
+
+  const handlePayBooking = async (booking: PTSession) => {
+    setPayingId(booking.id)
+    setError(null)
+    try {
+      const res = await api.createPTPaymentCheckout({
+        pt_session_id: booking.id,
+        package_id: booking.package_id || undefined,
+      })
+      if (res?.invoice_url) {
+        if (res.invoice_id) {
+          savePendingCheckout(res.invoice_id, res.external_id)
+        }
+        window.location.assign(res.invoice_url)
+        return
+      }
+      setError('Failed to generate payment checkout URL. Please try again.')
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Unable to initiate PT payment.')
+    } finally {
+      setPayingId(null)
     }
   }
 
@@ -244,9 +307,6 @@ function BookTrainerContent() {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/8 pb-6">
         <div>
-          <p className="text-xs uppercase tracking-widest text-white/50 font-mono mb-1">
-            Coaching &amp; Personal Training
-          </p>
           <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-white">
             Book a Fitness Instructor
           </h1>
@@ -309,14 +369,14 @@ function BookTrainerContent() {
           {/* STEP 1: View & Choose Instructor */}
           <div className="space-y-4">
             <div className="flex items-center gap-2">
-              <span className="w-6 h-6 rounded-full bg-red/20 text-red font-mono text-xs font-bold flex items-center justify-center border border-red/30">
+              <span className="w-6 h-6 rounded-full bg-red/20 text-red text-xs font-bold flex items-center justify-center border border-red/30">
                 1
               </span>
               <h2 className="text-base font-semibold text-white">Choose Your Instructor</h2>
             </div>
 
             {trainers.length === 0 ? (
-              <div className="rounded-2xl p-6 border border-white/10 bg-surface text-sm text-white/60">
+              <div className="rounded-2xl p-6 border border-white/[0.08] bg-transparent text-sm text-white/60">
                 No active fitness instructors are available for online booking right now. Please contact
                 front desk staff for assistance.
               </div>
@@ -333,7 +393,7 @@ function BookTrainerContent() {
                       className={`cursor-pointer rounded-2xl p-5 border transition-all text-left w-full ${
                         isSelected
                           ? 'bg-red/10 border-red/40 ring-1 ring-red/40'
-                          : 'bg-surface border-white/10 hover:border-white/20 hover:bg-white/[0.02]'
+                          : 'bg-transparent border-white/[0.08] hover:border-white/20 hover:bg-white/[0.02]'
                       }`}
                     >
                       <div className="flex items-start justify-between gap-3 mb-2">
@@ -343,7 +403,7 @@ function BookTrainerContent() {
                           </div>
                           <div className="min-w-0">
                             <h3 className="text-base font-bold text-white truncate">{t.full_name}</h3>
-                            <p className="text-xs text-white/50 font-mono truncate">{t.email}</p>
+                            <p className="text-xs text-white/50 truncate">{t.email}</p>
                           </div>
                         </div>
                         <span
@@ -366,7 +426,7 @@ function BookTrainerContent() {
                         {t.specialties.map((spec) => (
                           <span
                             key={spec}
-                            className="text-[10px] uppercase font-mono px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-white/75"
+                            className="text-[10px] uppercase tracking-wider text-white/75 bg-transparent border-0"
                           >
                             {spec}
                           </span>
@@ -382,7 +442,7 @@ function BookTrainerContent() {
           {/* STEP 2: PT Session & Schedule */}
           <div className="space-y-4">
             <div className="flex items-center gap-2">
-              <span className="w-6 h-6 rounded-full bg-red/20 text-red font-mono text-xs font-bold flex items-center justify-center border border-red/30">
+              <span className="w-6 h-6 rounded-full bg-red/20 text-red text-xs font-bold flex items-center justify-center border border-red/30">
                 2
               </span>
               <h2 className="text-base font-semibold text-white">PT Session</h2>
@@ -403,29 +463,34 @@ function BookTrainerContent() {
                     className={`rounded-2xl p-4 border text-left transition-all cursor-pointer ${
                       isPkgSelected
                         ? 'bg-red/10 border-red/40 ring-1 ring-red/40'
-                        : 'bg-surface border-white/10 hover:border-white/20'
+                        : 'bg-transparent border-white/[0.08] hover:border-white/20'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2 mb-1">
-                      <span className="text-[11px] uppercase tracking-wider font-mono text-red font-semibold">
-                        PT Session
+                      <span className="text-[11px] uppercase tracking-wider text-red font-semibold">
+                        PT Package
                       </span>
-                      <span className="text-[11px] text-white/50 font-mono">
+                      <span className="text-[11px] text-white/50">
                         {pkg.durationMinutes} mins
                       </span>
                     </div>
-                    <p className="text-sm font-bold text-white">{pkg.name}</p>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <p className="text-sm font-bold text-white">{pkg.name}</p>
+                      <span className="text-sm font-extrabold text-white shrink-0 tabular-nums">
+                        {pkg.priceFormatted}
+                      </span>
+                    </div>
                     <p className="text-xs text-white/55 mt-1">{pkg.coachesLabel}</p>
                   </button>
                 )
               })}
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-surface p-6 rounded-2xl border border-white/10">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-transparent p-6 rounded-2xl border border-white/[0.08]">
               <div>
                 <label
                   htmlFor="booking-preferred-date"
-                  className="text-xs uppercase tracking-widest text-white/50 block mb-2 font-mono"
+                  className="text-xs uppercase tracking-widest text-white/50 block mb-2"
                 >
                   Preferred Date
                 </label>
@@ -438,13 +503,13 @@ function BookTrainerContent() {
                   onChange={(e) => setSelectedDate(e.target.value)}
                   className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-red/50 transition-colors"
                 />
-                <p className="text-xs text-white/45 mt-2">
+                <p className="text-xs text-neutral-400 mt-2">
                   Select a future date and time slot for instructor confirmation.
                 </p>
               </div>
 
               <div>
-                <span className="text-xs uppercase tracking-widest text-white/50 block mb-2 font-mono">
+                <span className="text-xs uppercase tracking-widest text-white/50 block mb-2">
                   Duration
                 </span>
                 <div className="grid grid-cols-2 gap-3">
@@ -467,7 +532,7 @@ function BookTrainerContent() {
               </div>
 
               <div className="md:col-span-2">
-                <span className="text-xs uppercase tracking-widest text-white/50 block mb-2 font-mono">
+                <span className="text-xs uppercase tracking-widest text-white/50 block mb-2">
                   Available Time Slots
                 </span>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -479,7 +544,7 @@ function BookTrainerContent() {
                         key={slot}
                         aria-pressed={isSlotSelected}
                         onClick={() => setSelectedSlot(slot)}
-                        className={`py-2.5 px-3 rounded-xl border text-xs font-mono transition-all text-center cursor-pointer ${
+                        className={`py-2.5 px-3 rounded-xl border text-xs transition-all text-center cursor-pointer ${
                           isSlotSelected
                             ? 'bg-red text-white border-red font-bold shadow-sm'
                             : 'bg-white/5 border-white/10 text-white/75 hover:text-white hover:border-white/20'
@@ -497,16 +562,16 @@ function BookTrainerContent() {
           {/* STEP 3: Goals & Notes */}
           <div className="space-y-4">
             <div className="flex items-center gap-2">
-              <span className="w-6 h-6 rounded-full bg-red/20 text-red font-mono text-xs font-bold flex items-center justify-center border border-red/30">
+              <span className="w-6 h-6 rounded-full bg-red/20 text-red text-xs font-bold flex items-center justify-center border border-red/30">
                 3
               </span>
               <h2 className="text-base font-semibold text-white">Focus &amp; Training Goals</h2>
             </div>
 
-            <div className="bg-surface p-6 rounded-2xl border border-white/10">
+            <div className="bg-transparent p-6 rounded-2xl border border-white/[0.08]">
               <label
                 htmlFor="booking-notes"
-                className="text-xs uppercase tracking-widest text-white/50 block mb-2 font-mono"
+                className="text-xs uppercase tracking-widest text-white/50 block mb-2"
               >
                 Session Goals / Remarks (Optional)
               </label>
@@ -517,20 +582,25 @@ function BookTrainerContent() {
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="e.g. Form check for Barbell Squat, pre-competition tune-up, or boxing footwork focus..."
-                className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-white/40 focus:outline-none focus:border-red/50 transition-colors resize-none"
+                className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-neutral-400 focus:outline-none focus:border-red/50 transition-colors resize-none"
               />
             </div>
           </div>
 
           {/* Submit Action */}
-          <div className="pt-2">
+          <div className="pt-2 space-y-2">
             <button
               type="submit"
               disabled={submitting || trainers.length === 0}
               className="w-full md:w-auto bg-red hover:bg-red/80 text-white font-bold px-8 py-3.5 rounded-xl text-sm transition-all shadow-lg hover:shadow-red/20 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
-              {submitting ? 'Submitting Booking Request…' : 'Submit Booking Request'}
+              {submitting
+                ? 'Redirecting to Payment…'
+                : `Proceed to Payment (${selectedPkg.priceFormatted})`}
             </button>
+            <p className="text-xs text-white/50">
+              Secure checkout via GCash, Maya, QR Ph, or Cards. Your coach is notified immediately once payment clears.
+            </p>
           </div>
         </form>
       ) : (
@@ -541,14 +611,14 @@ function BookTrainerContent() {
             <button
               type="button"
               onClick={() => setActiveTab('book')}
-              className="text-xs text-red hover:underline font-mono uppercase tracking-wider cursor-pointer"
+              className="text-xs text-red hover:underline uppercase tracking-wider cursor-pointer"
             >
               + Book Another Session
             </button>
           </div>
 
           {myBookings.length === 0 ? (
-            <div className="bg-surface border border-white/10 rounded-2xl p-12 text-center text-white/50">
+            <div className="bg-transparent border border-white/[0.08] rounded-2xl p-12 text-center text-white/50">
               <p className="text-sm font-medium text-white mb-1">No bookings recorded yet.</p>
               <p className="text-xs text-white/50 mb-4">
                 Select your fitness instructor and submit your first booking request.
@@ -568,31 +638,55 @@ function BookTrainerContent() {
                   label: b.status,
                   style: 'text-white/50 bg-white/5 border-white/10',
                 }
+                const paymentState = b.payment_status || 'unpaid'
+                const payBadge = PAYMENT_BADGES[paymentState] || PAYMENT_BADGES.unpaid
+                const priceNum = Number(b.price_php || 0)
+                const formattedPrice =
+                  priceNum > 0 ? `₱${priceNum.toLocaleString('en-PH')}` : null
 
                 const canCancel =
-                  b.status === 'pending' || b.status === 'confirmed' || b.status === 'scheduled'
+                  b.payment_status !== 'paid' &&
+                  (b.status === 'pending' || b.status === 'confirmed' || b.status === 'scheduled')
+                const canPay =
+                  b.payment_status !== 'paid' &&
+                  b.status !== 'cancelled' &&
+                  b.status !== 'rejected' &&
+                  b.status !== 'completed'
                 const isCancelling = cancellingId === b.id
+                const isPaying = payingId === b.id
 
                 return (
                   <div
                     key={b.id}
-                    className="bg-surface border border-white/10 rounded-2xl p-5 hover:border-white/20 transition-all flex flex-col md:flex-row md:items-center justify-between gap-4"
+                    className="bg-transparent border border-white/[0.08] rounded-2xl p-5 hover:border-white/20 transition-all flex flex-col md:flex-row md:items-center justify-between gap-4"
                   >
                     <div className="space-y-1.5 flex-1 min-w-0">
                       <div className="flex items-center gap-2.5 flex-wrap">
                         <span
-                          className={`text-xs px-2.5 py-0.5 rounded-full border font-semibold uppercase tracking-wider font-mono ${badge.style}`}
+                          className={`text-xs font-semibold uppercase tracking-wider bg-transparent border-0 ${badge.style}`}
                         >
                           {badge.label}
                         </span>
-                        <span className="text-xs text-white/50 font-mono">Booking #{b.id}</span>
+                        <span
+                          className={`text-xs font-semibold uppercase tracking-wider bg-transparent border-0 ${payBadge.style}`}
+                        >
+                          {paymentState === 'paid' && formattedPrice
+                            ? `Paid • ${formattedPrice}`
+                            : payBadge.label}
+                        </span>
+                        <span className="text-xs text-white/50">Booking #{b.id}</span>
                       </div>
 
                       <h3 className="text-base font-bold text-white">
                         {b.trainer_name ? `Coach: ${b.trainer_name}` : 'Instructor Assigned'}
+                        {b.package_name ? (
+                          <span className="text-xs font-medium text-white/60 ml-2">
+                            • {b.package_name}
+                          </span>
+                        ) : null}
                       </h3>
 
-                      <p className="text-xs text-white/60 font-mono">
+                      <p className="text-xs text-white/60">
                         {new Date(b.scheduled_at).toLocaleDateString('en-PH', {
                           weekday: 'long',
                           month: 'short',
@@ -624,16 +718,34 @@ function BookTrainerContent() {
                       )}
                     </div>
 
-                    {canCancel && (
-                      <div className="shrink-0 pt-2 md:pt-0">
-                        <button
-                          type="button"
-                          disabled={isCancelling}
-                          onClick={() => handleCancelBooking(b.id)}
-                          className="text-xs border border-white/10 text-white/60 hover:text-red hover:border-red/40 px-3 py-1.5 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
-                        >
-                          {isCancelling ? 'Cancelling…' : 'Cancel Booking'}
-                        </button>
+                    {(canPay || canCancel) && (
+                      <div className="shrink-0 pt-2 md:pt-0 flex items-center gap-2 flex-wrap">
+                        {canPay && (
+                          <button
+                            type="button"
+                            disabled={isPaying || isCancelling}
+                            onClick={() => void handlePayBooking(b)}
+                            className="text-xs bg-red hover:bg-red/85 text-white font-semibold px-3.5 py-1.5 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+                          >
+                            {isPaying
+                              ? 'Redirecting…'
+                              : paymentState === 'failed' || paymentState === 'pending'
+                                ? 'Retry Payment'
+                                : formattedPrice
+                                  ? `Pay Now (${formattedPrice})`
+                                  : 'Pay Now'}
+                          </button>
+                        )}
+                        {canCancel && (
+                          <button
+                            type="button"
+                            disabled={isCancelling || isPaying}
+                            onClick={() => handleCancelBooking(b.id)}
+                            className="bg-transparent border-0 px-0 py-1 rounded-sm text-xs font-medium text-zinc-900 dark:text-white hover:text-red focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red transition-colors cursor-pointer disabled:opacity-50"
+                          >
+                            {isCancelling ? 'Cancelling…' : 'Cancel Booking'}
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>

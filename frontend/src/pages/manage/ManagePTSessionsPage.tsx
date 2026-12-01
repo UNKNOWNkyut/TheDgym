@@ -1,8 +1,19 @@
 import { useState, useEffect, useRef } from 'react'
+import { AnimatePresence } from 'framer-motion'
 import { gsap } from 'gsap'
 import { useGSAP } from '@gsap/react'
 import { useAuth } from '@/context/AuthContext'
 import { api } from '@/services/api'
+import {
+  AnimatedTableRow,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/animated-table-rows'
+import { CollapsibleTablePreview } from '@/components/ui/CollapsibleTablePreview'
 import { SEO } from '@/components/ui/SEO'
 import { SearchableSelect, type SelectOption } from '@/components/ui/SearchableSelect'
 import type { PTSession, Member, TrainerProfile } from '@/types/auth'
@@ -10,18 +21,45 @@ import type { PTSession, Member, TrainerProfile } from '@/types/auth'
 // Helpers
 
 const STATUS_COLORS: Record<string, string> = {
-  pending: 'text-amber-400 bg-amber-400/10 border-amber-400/20',
-  confirmed: 'text-green-400 bg-green-400/10 border-green-400/20',
-  scheduled: 'text-blue-400 bg-blue-400/10 border-blue-400/20',
-  rejected: 'text-red-400 bg-red-400/10 border-red-400/20',
-  completed: 'text-emerald-400 bg-emerald-400/10 border-emerald-400/20',
-  cancelled: 'text-white/40 bg-white/5 border-white/10',
-  no_show: 'text-orange-400 bg-orange-400/10 border-orange-400/20',
+  pending: 'text-amber-400',
+  confirmed: 'text-emerald-400',
+  scheduled: 'text-blue-400',
+  rejected: 'text-red-400',
+  completed: 'text-emerald-400',
+  cancelled: 'text-neutral-400',
+  no_show: 'text-orange-400',
+}
+
+const PAYMENT_COLORS: Record<string, { label: string; style: string }> = {
+  paid: {
+    label: 'PAID',
+    style: 'text-emerald-400',
+  },
+  pending: {
+    label: 'PENDING',
+    style: 'text-sky-400',
+  },
+  failed: {
+    label: 'FAILED',
+    style: 'text-red-400',
+  },
+  unpaid: {
+    label: 'UNPAID',
+    style: 'text-amber-300',
+  },
 }
 
 // PT Session Row
 
-function PTRow({ session, onUpdate }: { session: PTSession; onUpdate: () => void }) {
+function PTRow({
+  session,
+  index,
+  onUpdate,
+}: {
+  session: PTSession
+  index: number
+  onUpdate: () => void
+}) {
   const [updating, setUpdating] = useState(false)
 
   const handleApprove = async () => {
@@ -65,81 +103,107 @@ function PTRow({ session, onUpdate }: { session: PTSession; onUpdate: () => void
     }
   }
 
-  const statusClass = STATUS_COLORS[session.status] ?? 'text-white/40 bg-white/5 border-white/10'
+  const statusClass = STATUS_COLORS[session.status] ?? 'text-neutral-400'
+  const payKey = session.payment_status || 'unpaid'
+  const payMeta = PAYMENT_COLORS[payKey] ?? PAYMENT_COLORS.unpaid
+  const priceNum = Number(session.price_php || 0)
 
   return (
-    <tr className="border-b border-white/5 hover:bg-white/[0.02] transition-colors">
-      <td className="py-3 px-4">
-        <p className="text-sm font-medium text-white">{session.member_name ?? '—'}</p>
-        <p className="text-xs text-white/40 font-mono">{session.member_code ?? ''}</p>
+    <AnimatedTableRow index={index}>
+      <TableCell className="max-w-[210px]">
+        <p className="text-sm font-medium text-white truncate">
+          {session.member_name ?? '—'}
+        </p>
+        <p className="text-xs text-neutral-400 font-mono truncate">{session.member_code ?? ''}</p>
+        {session.package_name && (
+          <p className="text-[11px] text-white/65 mt-0.5 truncate">
+            {session.package_name}
+          </p>
+        )}
         {session.notes && (
-          <p className="text-[11px] text-white/50 italic mt-0.5 truncate max-w-xs">
+          <p className="text-[11px] text-white/50 italic mt-0.5 truncate">
             "{session.notes}"
           </p>
         )}
-      </td>
-      <td className="py-3 px-4 text-sm text-white/70">{session.trainer_name ?? '—'}</td>
-      <td className="py-3 px-4 text-sm text-white/70 font-mono">
-        {new Date(session.scheduled_at).toLocaleString('en-PH', {
-          month: 'short',
-          day: 'numeric',
-          hour: '2-digit',
-          minute: '2-digit',
-        })}
-      </td>
-      <td className="py-3 px-4 text-sm text-white/50">{session.duration_minutes}min</td>
-      <td className="py-3 px-4">
-        <span className={`text-xs font-medium px-2 py-0.5 rounded-full border ${statusClass}`}>
-          {session.status.replace('_', ' ').toUpperCase()}
-        </span>
-      </td>
-      <td className="py-3 px-4">
+      </TableCell>
+      <TableCell className="text-sm text-white/70 whitespace-nowrap">
+        {session.trainer_name ?? '—'}
+      </TableCell>
+      <TableCell className="text-sm text-white/70 whitespace-nowrap tabular-nums">
+        <p>
+          {new Date(session.scheduled_at).toLocaleString('en-PH', {
+            month: 'short',
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+          })}
+        </p>
+        <p className="text-xs text-white/45">{session.duration_minutes} mins</p>
+      </TableCell>
+      <TableCell className="whitespace-nowrap">
+        <div className="flex flex-col items-start gap-1">
+          <span className={`text-[11px] font-semibold bg-transparent border-0 ${statusClass}`}>
+            {session.status.replace('_', ' ').toUpperCase()}
+          </span>
+          <span className={`text-[10px] font-semibold bg-transparent border-0 ${payMeta.style}`}>
+            {payKey === 'paid' && priceNum > 0
+              ? `PAID • ₱${priceNum.toLocaleString('en-PH')}`
+              : payMeta.label}
+          </span>
+        </div>
+      </TableCell>
+      <TableCell className="whitespace-nowrap text-right">
         {session.status === 'pending' ? (
-          <div className="flex gap-1.5">
+          <div className="flex justify-end gap-1.5">
             <button
+              type="button"
               disabled={updating}
               onClick={handleApprove}
-              className="text-xs bg-green-500/20 border border-green-500/40 text-green-300 hover:bg-green-500/30 font-semibold px-2.5 py-1 rounded-lg transition-colors disabled:opacity-50"
+              className="text-xs bg-green-500/20 border border-green-500/40 text-green-300 hover:bg-green-500/30 font-semibold px-2.5 py-1 rounded-lg transition-colors disabled:opacity-50 cursor-pointer"
             >
               Approve
             </button>
             <button
+              type="button"
               disabled={updating}
               onClick={handleReject}
-              className="text-xs border border-red-400/30 text-red-400 hover:bg-red-400/10 px-2.5 py-1 rounded-lg transition-colors disabled:opacity-50"
+              className="text-xs border border-red-400/30 text-red-400 hover:bg-red-400/10 px-2.5 py-1 rounded-lg transition-colors disabled:opacity-50 cursor-pointer"
             >
               Decline
             </button>
           </div>
         ) : session.status === 'scheduled' || session.status === 'confirmed' ? (
-          <div className="flex gap-1.5">
+          <div className="flex justify-end gap-1.5">
             <button
+              type="button"
               disabled={updating}
               onClick={() => handleStatus('completed')}
-              className="text-xs border border-green-400/30 text-green-400 hover:bg-green-400/10 px-2 py-1 rounded-lg transition-colors disabled:opacity-50"
+              className="text-xs border border-green-400/30 text-green-400 hover:bg-green-400/10 px-2 py-1 rounded-lg transition-colors disabled:opacity-50 cursor-pointer"
             >
               Done
             </button>
             <button
+              type="button"
               disabled={updating}
               onClick={() => handleStatus('cancelled')}
-              className="text-xs border border-red-400/30 text-red-400 hover:bg-red-400/10 px-2 py-1 rounded-lg transition-colors disabled:opacity-50"
+              className="text-xs border border-red-400/30 text-red-400 hover:bg-red-400/10 px-2 py-1 rounded-lg transition-colors disabled:opacity-50 cursor-pointer"
             >
               Cancel
             </button>
             <button
+              type="button"
               disabled={updating}
               onClick={() => handleStatus('no_show')}
-              className="text-xs border border-orange-400/30 text-orange-400 hover:bg-orange-400/10 px-2 py-1 rounded-lg transition-colors disabled:opacity-50"
+              className="text-xs border border-orange-400/30 text-orange-400 hover:bg-orange-400/10 px-2 py-1 rounded-lg transition-colors disabled:opacity-50 cursor-pointer"
             >
               No-Show
             </button>
           </div>
         ) : (
-          <span className="text-xs text-white/30 font-mono">—</span>
+          <span className="text-xs text-neutral-400">—</span>
         )}
-      </td>
-    </tr>
+      </TableCell>
+    </AnimatedTableRow>
   )
 }
 
@@ -204,7 +268,7 @@ function CreatePTModal({
       <div className="bg-zinc-900 border border-white/10 rounded-2xl p-6 w-full max-w-lg space-y-4 max-h-[90vh] overflow-y-auto">
         <div className="flex justify-between items-center">
           <h2 className="text-base font-semibold text-white">Direct Schedule PT Session</h2>
-          <button onClick={onClose} className="text-white/40 hover:text-white transition-colors">
+          <button onClick={onClose} className="text-neutral-400 hover:text-white transition-colors">
             ✕
           </button>
         </div>
@@ -234,7 +298,7 @@ function CreatePTModal({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
-              <label className="text-xs uppercase tracking-widest text-white/40 block mb-1 font-mono">
+              <label className="text-xs uppercase tracking-widest text-neutral-400 block mb-1">
                 Date & Time *
               </label>
               <input
@@ -246,7 +310,7 @@ function CreatePTModal({
               />
             </div>
             <div>
-              <label className="text-xs uppercase tracking-widest text-white/40 block mb-1 font-mono">
+              <label className="text-xs uppercase tracking-widest text-neutral-400 block mb-1">
                 Duration (minutes)
               </label>
               <input
@@ -261,26 +325,26 @@ function CreatePTModal({
           </div>
 
           <div>
-            <label className="text-xs uppercase tracking-widest text-white/40 block mb-1 font-mono">
+            <label className="text-xs uppercase tracking-widest text-neutral-400 block mb-1">
               Session Notes
             </label>
             <textarea
               rows={2}
               value={form.notes}
               onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
-              className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-white placeholder-white/30 focus:outline-none focus:border-red/50 transition-colors resize-none"
+              className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-white placeholder-neutral-400 focus:outline-none focus:border-red/50 transition-colors resize-none"
               placeholder="Notes for the member…"
             />
           </div>
           <div>
-            <label className="text-xs uppercase tracking-widest text-white/40 block mb-1 font-mono">
+            <label className="text-xs uppercase tracking-widest text-neutral-400 block mb-1">
               Coach Notes (private)
             </label>
             <textarea
               rows={2}
               value={form.coach_notes}
               onChange={(e) => setForm((f) => ({ ...f, coach_notes: e.target.value }))}
-              className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-white placeholder-white/30 focus:outline-none focus:border-red/50 transition-colors resize-none"
+              className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2.5 text-sm text-white placeholder-neutral-400 focus:outline-none focus:border-red/50 transition-colors resize-none"
               placeholder="Internal coach notes…"
             />
           </div>
@@ -344,7 +408,13 @@ export function ManagePTSessionsPage() {
 
   useGSAP(() => {
     if (!loading) {
-      gsap.from(containerRef.current, { opacity: 0, y: 20, duration: 0.5, ease: 'power2.out' })
+      gsap.from(containerRef.current, {
+        opacity: 0,
+        y: 20,
+        duration: 0.5,
+        ease: 'power2.out',
+        clearProps: 'transform,opacity',
+      })
     }
   }, { dependencies: [loading] })
 
@@ -374,9 +444,6 @@ export function ManagePTSessionsPage() {
       {/* Header */}
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="text-xs uppercase tracking-widest text-white/40 font-mono mb-1">
-            Coaching & 1-on-1 Sessions
-          </p>
           <h1 className="text-2xl font-bold tracking-tight text-white">Personal Training</h1>
           <p className="text-sm text-white/50 mt-1">
             Approve booking requests and track 1-on-1 personal training sessions.
@@ -406,7 +473,7 @@ export function ManagePTSessionsPage() {
           </div>
           <button
             onClick={() => setStatusFilter('pending')}
-            className="text-xs bg-amber-400 text-black font-bold px-4 py-2 rounded-lg hover:bg-amber-300 transition-colors self-start md:self-auto shrink-0 font-mono uppercase tracking-wider"
+            className="text-xs bg-amber-400 text-black font-bold px-4 py-2 rounded-lg hover:bg-amber-300 transition-colors self-start md:self-auto shrink-0 uppercase tracking-wider"
           >
             Review Requests
           </button>
@@ -419,10 +486,10 @@ export function ManagePTSessionsPage() {
           { label: 'Pending Approval', value: pendingRequests.length, color: 'text-amber-400' },
           { label: 'Upcoming', value: upcoming, color: 'text-blue-400' },
           { label: 'Completed', value: done, color: 'text-green-400' },
-          { label: 'Declined/Cancelled', value: sessions.filter((s) => s.status === 'cancelled' || s.status === 'rejected').length, color: 'text-white/40' },
+          { label: 'Declined/Cancelled', value: sessions.filter((s) => s.status === 'cancelled' || s.status === 'rejected').length, color: 'text-neutral-400' },
         ].map(({ label, value, color }) => (
-          <div key={label} className="bg-surface border border-white/10 rounded-xl p-4">
-            <p className="text-xs uppercase tracking-widest text-white/40 mb-1 font-mono">{label}</p>
+          <div key={label} className="bg-transparent border border-white/[0.08] rounded-xl p-4">
+            <p className="text-xs uppercase tracking-widest text-neutral-400 mb-1">{label}</p>
             <p className={`text-3xl font-bold ${color}`}>{value}</p>
           </div>
         ))}
@@ -437,7 +504,7 @@ export function ManagePTSessionsPage() {
             className={`text-xs px-3 py-1.5 rounded-lg border transition-colors capitalize ${
               statusFilter === s
                 ? 'bg-white/10 text-white border-white/20'
-                : 'border-white/10 text-white/40 hover:text-white'
+                : 'border-white/10 text-neutral-400 hover:text-white'
             }`}
           >
             {s.replace('_', ' ')}
@@ -451,33 +518,37 @@ export function ManagePTSessionsPage() {
       </div>
 
       {/* Table */}
-      <div className="bg-surface border border-white/10 rounded-xl overflow-hidden">
+      <div className="bg-transparent border-0 rounded-none">
         {loading ? (
-          <div className="p-8 text-center text-white/40 text-sm">Loading sessions…</div>
+          <div className="p-8 text-center text-neutral-400 text-sm">Loading sessions…</div>
         ) : filtered.length === 0 ? (
-          <div className="p-8 text-center text-white/40 text-sm">No PT sessions found.</div>
+          <div className="p-8 text-center text-neutral-400 text-sm">No PT sessions found.</div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left">
-              <thead>
-                <tr className="border-b border-white/8">
-                  {['Member', 'Trainer', 'Scheduled', 'Duration', 'Status', 'Actions'].map((h) => (
-                    <th
-                      key={h}
-                      className="py-3 px-4 text-xs uppercase tracking-widest text-white/30 font-medium font-mono"
-                    >
-                      {h}
-                    </th>
+          <CollapsibleTablePreview
+            key={statusFilter}
+            rowCount={filtered.length}
+            itemLabel="PT sessions"
+            collapsedMaxHeight={340}
+          >
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="whitespace-nowrap">Member</TableHead>
+                  <TableHead className="whitespace-nowrap">Trainer</TableHead>
+                  <TableHead className="whitespace-nowrap">Scheduled</TableHead>
+                  <TableHead className="whitespace-nowrap">Status</TableHead>
+                  <TableHead className="text-right whitespace-nowrap">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                <AnimatePresence initial={false}>
+                  {filtered.map((s, idx) => (
+                    <PTRow key={s.id} session={s} index={idx} onUpdate={loadData} />
                   ))}
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((s) => (
-                  <PTRow key={s.id} session={s} onUpdate={loadData} />
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </AnimatePresence>
+              </TableBody>
+            </Table>
+          </CollapsibleTablePreview>
         )}
       </div>
 

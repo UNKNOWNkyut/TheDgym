@@ -235,12 +235,12 @@ export function NotificationBell({ user }: NotificationBellProps) {
   }
 
   return (
-    <div ref={popoverRef} className="relative">
+    <div ref={popoverRef} className="relative font-body">
       {/* Bell Button */}
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className="relative p-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 hover:border-white/25 text-white/70 hover:text-white transition-all duration-150 focus:outline-none cursor-pointer group"
+        className="relative p-2 rounded-xl border border-white/12 bg-surface hover:bg-surface-2 hover:border-white/25 text-neutral-200 hover:text-white transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red focus-visible:ring-offset-2 focus-visible:ring-offset-background cursor-pointer group"
         aria-label="View notifications"
         aria-expanded={isOpen}
       >
@@ -261,7 +261,7 @@ export function NotificationBell({ user }: NotificationBellProps) {
         {unreadCount > 0 && (
           <span className="absolute -top-1 -right-1 flex h-4 w-4">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red opacity-75" />
-            <span className="relative inline-flex rounded-full h-4 w-4 bg-red text-[9px] font-bold text-white items-center justify-center font-mono">
+            <span className="relative inline-flex rounded-full h-4 w-4 bg-red text-[10px] font-bold text-white items-center justify-center font-body tabular-nums">
               {unreadCount}
             </span>
           </span>
@@ -270,15 +270,15 @@ export function NotificationBell({ user }: NotificationBellProps) {
 
       {/* Popover Card */}
       {isOpen && (
-        <div className="absolute right-0 mt-3 w-80 sm:w-96 rounded-2xl border border-white/10 bg-[#111114]/95 backdrop-blur-xl shadow-2xl p-4 z-50 animate-fade-in text-white">
+        <div className="absolute right-0 mt-3 w-80 sm:w-96 rounded-2xl border border-white/15 bg-surface backdrop-blur-xl shadow-2xl p-4 z-50 animate-fade-in text-white">
           {/* Header */}
-          <div className="flex items-center justify-between pb-3 border-b border-white/8">
+          <div className="flex items-center justify-between pb-3 border-b border-white/10">
             <div className="flex items-center gap-2">
-              <span className="text-xs uppercase font-bold tracking-widest text-white/50 font-mono">
-                NOTIFICATIONS
+              <span className="text-xs uppercase font-semibold tracking-wider text-neutral-300">
+                Notifications
               </span>
               {unreadCount > 0 && (
-                <span className="text-[10px] uppercase px-1.5 py-0.5 rounded-full bg-red/20 text-red border border-red/30 font-semibold font-mono">
+                <span className="text-[11px] px-2 py-0.5 rounded-full bg-red/15 text-red-300 border border-red/35 font-semibold tabular-nums">
                   {unreadCount} new
                 </span>
               )}
@@ -289,7 +289,7 @@ export function NotificationBell({ user }: NotificationBellProps) {
                 <button
                   type="button"
                   onClick={markAllAsRead}
-                  className="text-[11px] text-white/40 hover:text-white transition-colors cursor-pointer"
+                  className="text-xs text-neutral-300 hover:text-white transition-colors cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red"
                 >
                   Mark read
                 </button>
@@ -298,7 +298,7 @@ export function NotificationBell({ user }: NotificationBellProps) {
                 <button
                   type="button"
                   onClick={clearAllNotifications}
-                  className="text-[11px] text-white/40 hover:text-red transition-colors cursor-pointer"
+                  className="text-xs text-neutral-300 hover:text-red-300 transition-colors cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red"
                 >
                   Clear all
                 </button>
@@ -309,7 +309,7 @@ export function NotificationBell({ user }: NotificationBellProps) {
           {/* Notification List */}
           <div className="mt-3 space-y-2.5 max-h-80 overflow-y-auto pr-1">
             {notifications.length === 0 ? (
-              <div className="py-8 text-center text-xs text-white/40">
+              <div className="py-8 text-center text-xs text-neutral-400">
                 No notifications right now
               </div>
             ) : (
@@ -319,39 +319,39 @@ export function NotificationBell({ user }: NotificationBellProps) {
                   onClick={() => markAsRead(notif.id)}
                   className={`p-3 rounded-xl border transition-all duration-150 relative group ${
                     notif.read
-                      ? 'border-white/5 bg-white/[0.02] text-white/60'
-                      : 'border-white/15 bg-white/[0.06] text-white shadow-sm'
+                      ? 'border-white/8 bg-background/60 text-neutral-300'
+                      : 'border-white/15 bg-surface text-white shadow-sm'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex-1 min-w-0">
                       {notif.type === 'retention' && (
-                        <span className="inline-block text-[9px] uppercase font-mono font-bold px-1.5 py-0.5 rounded bg-red/20 text-red border border-red/30 mb-1">
+                        <span className="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-red/15 text-red-300 border border-red/35 mb-1.5">
                           VIP Retention Offer
                         </span>
                       )}
                       {notif.type === 'churn_alert' && (
-                        <span className="inline-block text-[9px] uppercase font-mono font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 mb-1">
+                        <span className="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-warning/15 text-amber-300 border border-warning/35 mb-1.5">
                           AI Churn Risk Alert
                         </span>
                       )}
                       {notif.type === 'enrollment' && (
-                        <span className="inline-block text-[9px] uppercase font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 mb-1">
+                        <span className="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-success-surface text-emerald-300 border border-emerald-500/35 mb-1.5">
                           New Enrollment
                         </span>
                       )}
                       {notif.type === 'registration' && (
-                        <span className="inline-block text-[9px] uppercase font-mono font-bold px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-400 border border-blue-500/30 mb-1">
+                        <span className="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-info/15 text-blue-300 border border-info/35 mb-1.5">
                           New Registered User
                         </span>
                       )}
                       {notif.type === 'pt_booking' && (
-                        <span className="inline-block text-[9px] uppercase font-mono font-bold px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-400 border border-purple-500/30 mb-1">
+                        <span className="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-300 border border-purple-400/35 mb-1.5">
                           1-on-1 PT Booking
                         </span>
                       )}
                       {notif.type === 'session_alert' && (
-                        <span className="inline-block text-[9px] uppercase font-mono font-bold px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 mb-1">
+                        <span className="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-400/35 mb-1.5">
                           Session Check-In
                         </span>
                       )}
@@ -365,19 +365,20 @@ export function NotificationBell({ user }: NotificationBellProps) {
                         e.stopPropagation()
                         dismissNotification(notif.id)
                       }}
-                      className="text-white/20 hover:text-white/70 p-0.5 transition-colors cursor-pointer"
+                      className="text-neutral-400 hover:text-white p-0.5 transition-colors cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red"
                       title="Dismiss"
+                      aria-label="Dismiss notification"
                     >
                       ✕
                     </button>
                   </div>
 
-                  <p className="text-[11px] text-white/60 mt-1 leading-relaxed">
+                  <p className="text-xs text-neutral-300 mt-1 leading-relaxed">
                     {notif.message}
                   </p>
 
-                  <div className="mt-2.5 flex items-center justify-between">
-                    <span className="text-[10px] text-white/30 font-mono">
+                  <div className="mt-2.5 flex items-center justify-between gap-2">
+                    <span className="text-xs text-neutral-400">
                       {notif.timestamp}
                     </span>
 
@@ -388,7 +389,7 @@ export function NotificationBell({ user }: NotificationBellProps) {
                           markAsRead(notif.id)
                           setIsOpen(false)
                         }}
-                        className="text-[10px] font-semibold px-2.5 py-1 rounded-lg bg-red/20 hover:bg-red/30 text-white border border-red/30 transition-colors uppercase tracking-wider font-mono"
+                        className="text-xs font-medium px-2.5 py-1 rounded-lg bg-red/20 hover:bg-red/30 text-white border border-red/35 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red"
                       >
                         {notif.actionText} →
                       </Link>

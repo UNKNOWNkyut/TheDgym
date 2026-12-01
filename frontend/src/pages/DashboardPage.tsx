@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import {
-  ArrowLeft,
   Calendar,
   CreditCard,
   Dumbbell,
@@ -10,6 +9,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { SEO } from '@/components/ui/SEO';
+import { CollapsibleTablePreview } from '@/components/ui/CollapsibleTablePreview';
 import { InactiveMemberPortalView } from '@/components/dashboard/InactiveMemberPortalView';
 import { MemberClassesSection } from '@/components/dashboard/MemberClassesSection';
 import { TrainerDashboard } from '@/components/dashboard/TrainerDashboard';
@@ -42,31 +42,31 @@ const ACTIVE_PT_STATUSES = new Set<PTSessionStatus>(['pending', 'confirmed', 'sc
 const PT_STATUS_META: Record<PTSessionStatus, { label: string; badgeClass: string }> = {
   pending: {
     label: 'Pending Approval',
-    badgeClass: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+    badgeClass: 'text-amber-300',
   },
   confirmed: {
     label: 'Confirmed',
-    badgeClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+    badgeClass: 'text-emerald-300',
   },
   scheduled: {
     label: 'Scheduled',
-    badgeClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+    badgeClass: 'text-emerald-300',
   },
   completed: {
     label: 'Completed',
-    badgeClass: 'bg-white/10 text-white/75 border-white/15',
+    badgeClass: 'text-emerald-300',
   },
   cancelled: {
     label: 'Cancelled',
-    badgeClass: 'bg-white/5 text-white/50 border-white/10',
+    badgeClass: 'text-neutral-400',
   },
   rejected: {
     label: 'Declined',
-    badgeClass: 'bg-red/15 text-red-300 border-red/30',
+    badgeClass: 'text-red-300',
   },
   no_show: {
     label: 'No Show',
-    badgeClass: 'bg-red/15 text-red-300 border-red/30',
+    badgeClass: 'text-red-300',
   },
 };
 
@@ -368,55 +368,19 @@ function MemberPortalDashboard({ user }: MemberPortalProps) {
   const activationStepsCompleted = isPendingPayment ? 2 : 1;
 
   return (
-    <div className="min-h-screen bg-[#070709] text-white font-sans antialiased">
+    <div className="min-h-screen bg-background text-white font-body antialiased">
       <SEO
         title={`${memberName} — Member Portal`}
         description="The DGym member dashboard & training portal."
       />
 
-      {/* Portal Quick Header */}
-      <header className="border-b border-white/10 bg-[#0d0d11]/80 backdrop-blur-md sticky top-0 z-40">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
-            <Link
-              to="/"
-              className="inline-flex items-center gap-1.5 text-xs font-mono text-white/60 hover:text-white transition-colors"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span className="hidden sm:inline">Back to Home</span>
-            </Link>
-            <span className="text-white/20">|</span>
-            <span className="text-xs font-mono font-bold tracking-wider uppercase text-white truncate">
-              DGym Athlete Portal
-            </span>
-          </div>
-
-          <div className="flex items-center gap-4">
-            {viewMode === 'ACTIVE' && (
-              <Link
-                to="/dashboard/plan"
-                className="text-xs font-mono text-white/60 hover:text-white transition-colors hidden sm:inline"
-              >
-                Your Plan →
-              </Link>
-            )}
-            <Link
-              to="/settings"
-              className="text-xs font-mono text-white/60 hover:text-white transition-colors"
-            >
-              Settings →
-            </Link>
-          </div>
-        </div>
-      </header>
-
       {/* Main Container */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
         {/* Athlete Profile Welcome Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 pb-6 border-b border-white/10">
-          <div className="flex items-start gap-4">
+          <div className="flex items-start gap-4 min-w-0 flex-1">
             <div
-              className={`w-14 h-14 rounded-2xl overflow-hidden flex items-center justify-center font-mono font-black text-lg border shrink-0 ${
+              className={`w-14 h-14 rounded-2xl overflow-hidden flex items-center justify-center font-black text-lg border shrink-0 ${
                 viewMode === 'ACTIVE'
                   ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400'
                   : 'bg-amber-500/15 border-amber-500/30 text-amber-400'
@@ -434,24 +398,22 @@ function MemberPortalDashboard({ user }: MemberPortalProps) {
               )}
             </div>
 
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap mb-1">
                 <span
-                  className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold tracking-widest uppercase border ${
-                    viewMode === 'ACTIVE'
-                      ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
-                      : 'bg-amber-500/10 text-amber-400 border-amber-500/20'
+                  className={`text-[10px] font-bold tracking-widest uppercase bg-transparent border-0 ${
+                    viewMode === 'ACTIVE' ? 'text-emerald-400' : 'text-amber-400'
                   }`}
                 >
                   {roleBadge}
                 </span>
               </div>
 
-              <h1 className="text-2xl sm:text-4xl font-black uppercase tracking-tight text-white truncate">
+              <h1 className="font-display text-2xl sm:text-4xl font-bold uppercase tracking-tight text-white truncate">
                 Welcome back, {memberName}
               </h1>
 
-              <p className="text-xs text-white/60 font-mono mt-1">{membershipPlan}</p>
+              <p className="text-xs text-neutral-300 mt-1">{membershipPlan}</p>
             </div>
           </div>
 
@@ -459,17 +421,17 @@ function MemberPortalDashboard({ user }: MemberPortalProps) {
             <button
               type="button"
               onClick={() => navigate(isPendingPayment ? '/payment' : '/payment?plan=monthly')}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-red hover:bg-red-hover text-white text-xs font-mono font-bold uppercase tracking-wider transition-all shadow-[0_0_15px_rgba(229,32,26,0.35)] cursor-pointer self-start sm:self-center"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-red hover:bg-red-hover text-white text-xs font-bold uppercase tracking-wider transition-all shadow-[0_0_15px_rgba(229,32,26,0.35)] cursor-pointer self-start sm:self-center shrink-0 whitespace-nowrap"
             >
-              <CreditCard className="w-4 h-4" />
+              <CreditCard className="w-4 h-4 shrink-0" />
               <span>{isPendingPayment ? 'Complete Pending Payment' : 'Avail Membership Plan'}</span>
             </button>
           ) : (
             <Link
               to="/dashboard/book"
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-white text-xs font-mono font-bold uppercase tracking-wider transition-colors self-start sm:self-center"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-white text-xs font-bold uppercase tracking-wider transition-colors self-start sm:self-center shrink-0 whitespace-nowrap"
             >
-              <Dumbbell className="w-4 h-4 text-red" />
+              <Dumbbell className="w-4 h-4 text-red shrink-0" />
               <span>Book a Coach</span>
             </Link>
           )}
@@ -481,8 +443,8 @@ function MemberPortalDashboard({ user }: MemberPortalProps) {
             {/* Top Summary Cards backed by verified auth & API data */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               {/* Membership Pass Card */}
-              <div className="rounded-2xl border border-white/10 bg-[#0d0d11] p-5 space-y-2.5 flex flex-col justify-between">
-                <div className="flex items-center justify-between text-xs font-mono">
+              <div className="rounded-2xl border border-white/[0.08] bg-transparent p-5 space-y-2.5 flex flex-col justify-between">
+                <div className="flex items-center justify-between text-xs">
                   <span className="text-white/50 uppercase tracking-wider flex items-center gap-1.5">
                     <Calendar className="w-3.5 h-3.5 text-emerald-400" />
                     Membership Pass
@@ -492,7 +454,7 @@ function MemberPortalDashboard({ user }: MemberPortalProps) {
                 <p className="text-lg sm:text-xl font-black text-white truncate">
                   {membershipPlan}
                 </p>
-                <div className="flex items-center justify-between text-xs font-mono pt-1">
+                <div className="flex items-center justify-between text-xs pt-1">
                   <span className="text-white/50">NFC Keycard Ready</span>
                   <Link
                     to="/dashboard/plan"
@@ -504,17 +466,17 @@ function MemberPortalDashboard({ user }: MemberPortalProps) {
               </div>
 
               {/* 1-on-1 Coaching Bookings Card */}
-              <div className="rounded-2xl border border-white/10 bg-[#0d0d11] p-5 space-y-2.5 flex flex-col justify-between">
-                <div className="flex items-center justify-between text-xs font-mono">
+              <div className="rounded-2xl border border-white/[0.08] bg-transparent p-5 space-y-2.5 flex flex-col justify-between">
+                <div className="flex items-center justify-between text-xs">
                   <span className="text-white/50 uppercase tracking-wider">Coaching Sessions</span>
                   <Dumbbell className="w-4 h-4 text-blue-400" />
                 </div>
-                <p className="text-xl sm:text-2xl font-black text-white font-mono">
+                <p className="text-xl sm:text-2xl font-black text-white">
                   {isLoadingBookings
                     ? 'Loading...'
                     : `${activePtBookings.length} Upcoming`}
                 </p>
-                <div className="text-xs font-mono flex items-center justify-between gap-2">
+                <div className="text-xs flex items-center justify-between gap-2">
                   <span className="text-white/55 truncate">
                     {nextPtBooking
                       ? `${nextPtBooking.trainer_name || 'Coach'} • ${formatSessionDateTime(nextPtBooking.scheduled_at)}`
@@ -530,17 +492,17 @@ function MemberPortalDashboard({ user }: MemberPortalProps) {
               </div>
 
               {/* Group Class Reservations Card */}
-              <div className="rounded-2xl border border-white/10 bg-[#0d0d11] p-5 space-y-2.5 flex flex-col justify-between">
-                <div className="flex items-center justify-between text-xs font-mono">
+              <div className="rounded-2xl border border-white/[0.08] bg-transparent p-5 space-y-2.5 flex flex-col justify-between">
+                <div className="flex items-center justify-between text-xs">
                   <span className="text-white/50 uppercase tracking-wider">Group Classes</span>
                   <Flame className="w-4 h-4 text-orange-400" />
                 </div>
-                <p className="text-xl sm:text-2xl font-black text-white font-mono">
+                <p className="text-xl sm:text-2xl font-black text-white">
                   {isLoadingClasses
                     ? 'Loading...'
                     : `${reservedClasses.length} Reserved`}
                 </p>
-                <div className="text-xs font-mono flex items-center justify-between gap-2">
+                <div className="text-xs flex items-center justify-between gap-2">
                   <span className="text-white/55 truncate">
                     {nextReservedClass
                       ? `${nextReservedClass.name} • ${formatSessionDateTime(nextReservedClass.scheduled_at)}`
@@ -568,10 +530,10 @@ function MemberPortalDashboard({ user }: MemberPortalProps) {
             />
 
             {/* My 1-on-1 Coaching Bookings */}
-            <div className="rounded-2xl border border-white/10 bg-[#0d0d11] p-6 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-white/10">
+            <section className="bg-transparent space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-white/[0.08]">
                 <div>
-                  <h2 className="text-sm font-bold uppercase tracking-wider text-white font-mono">
+                  <h2 className="text-sm font-bold uppercase tracking-wider text-white">
                     My 1-on-1 Coaching Bookings
                   </h2>
                   <p className="text-xs text-white/50">
@@ -580,7 +542,7 @@ function MemberPortalDashboard({ user }: MemberPortalProps) {
                 </div>
                 <Link
                   to="/dashboard/book"
-                  className="text-xs font-mono text-red hover:underline self-start sm:self-center"
+                  className="text-xs text-red hover:underline self-start sm:self-center"
                 >
                   + Request Session →
                 </Link>
@@ -589,7 +551,7 @@ function MemberPortalDashboard({ user }: MemberPortalProps) {
               {bookingFeedback && (
                 <div
                   role={bookingFeedback.type === 'error' ? 'alert' : 'status'}
-                  className={`px-4 py-2.5 rounded-xl border text-xs font-mono ${
+                  className={`px-4 py-2.5 rounded-xl border text-xs ${
                     bookingFeedback.type === 'error'
                       ? 'border-red/30 bg-red/10 text-red-300'
                       : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
@@ -604,88 +566,95 @@ function MemberPortalDashboard({ user }: MemberPortalProps) {
                   {[1, 2].map((skeleton) => (
                     <div
                       key={skeleton}
-                      className="h-16 rounded-xl border border-white/8 bg-white/[0.02] animate-pulse"
+                      className="h-16 border-b border-white/[0.08] bg-white/[0.02] animate-pulse"
                     />
                   ))}
                 </div>
               ) : bookingsError ? (
                 <div className="p-5 rounded-xl border border-red/25 bg-red/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <p className="text-xs font-mono text-red-200">{bookingsError}</p>
+                  <p className="text-xs text-red-200">{bookingsError}</p>
                   <button
                     type="button"
                     onClick={handleRetryBookings}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/15 bg-white/10 hover:bg-white/15 text-xs font-mono text-white cursor-pointer self-start sm:self-center"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/15 bg-white/10 hover:bg-white/15 text-xs text-white cursor-pointer self-start sm:self-center"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
                     <span>Retry</span>
                   </button>
                 </div>
               ) : ptBookings.length === 0 ? (
-                <div className="p-6 rounded-xl border border-white/8 bg-white/[0.02] text-center space-y-2">
-                  <p className="text-xs font-mono text-white/75">
+                <div className="py-8 text-center space-y-2">
+                  <p className="text-xs text-white/75">
                     No 1-on-1 coaching bookings submitted yet
                   </p>
-                  <p className="text-[11px] text-white/50 font-mono">
+                  <p className="text-[11px] text-white/50">
                     Schedule a Muscle Gain, Boxing, or Cardio Boxing block with Coach Ivan, Coach Marta, or Coach Kresler.
                   </p>
                   <div className="pt-2">
                     <Link
                       to="/dashboard/book"
-                      className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-mono text-white transition-colors"
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs text-white transition-colors"
                     >
                       Browse Coaches &amp; Packages
                     </Link>
                   </div>
                 </div>
               ) : (
-                <div className="space-y-3">
-                  {ptBookings.map((booking) => {
-                    const statusMeta = PT_STATUS_META[booking.status];
-                    const canCancel = ACTIVE_PT_STATUSES.has(booking.status);
-                    const isCancelling = cancellingBookingId === booking.id;
+                <CollapsibleTablePreview
+                  rowCount={ptBookings.length}
+                  minRowsToCollapse={3}
+                  collapsedMaxHeight={300}
+                  itemLabel="coaching bookings"
+                >
+                  <div className="divide-y divide-white/[0.08] border-b border-white/[0.08]">
+                    {ptBookings.map((booking) => {
+                      const statusMeta = PT_STATUS_META[booking.status];
+                      const canCancel = ACTIVE_PT_STATUSES.has(booking.status);
+                      const isCancelling = cancellingBookingId === booking.id;
 
-                    return (
-                      <div
-                        key={booking.id}
-                        className="p-4 rounded-xl border border-white/8 bg-white/[0.02] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                      >
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-semibold text-sm text-white">
-                              {booking.trainer_name || 'Assigned Coach'}
-                            </span>
-                            <span
-                              className={`text-[10px] font-mono px-2 py-0.5 rounded border uppercase tracking-wider ${statusMeta.badgeClass}`}
-                            >
-                              {statusMeta.label}
-                            </span>
-                          </div>
-                          <p className="text-xs text-white/60 font-mono">
-                            {formatSessionDateTime(booking.scheduled_at)} • {booking.duration_minutes} mins
-                          </p>
-                          {(booking.coach_notes || booking.rejection_reason || booking.notes) && (
-                            <p className="text-[11px] text-white/50 font-mono">
-                              {booking.rejection_reason || booking.coach_notes || booking.notes}
+                      return (
+                        <div
+                          key={booking.id}
+                          className="py-4 px-1 bg-transparent hover:bg-white/[0.02] transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                        >
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-semibold text-sm text-white">
+                                {booking.trainer_name || 'Assigned Coach'}
+                              </span>
+                              <span
+                                className={`text-[10px] font-semibold uppercase tracking-wider bg-transparent border-0 ${statusMeta.badgeClass}`}
+                              >
+                                {statusMeta.label}
+                              </span>
+                            </div>
+                            <p className="text-xs text-white/60">
+                              {formatSessionDateTime(booking.scheduled_at)} • {booking.duration_minutes} mins
                             </p>
+                            {(booking.coach_notes || booking.rejection_reason || booking.notes) && (
+                              <p className="text-[11px] text-white/50">
+                                {booking.rejection_reason || booking.coach_notes || booking.notes}
+                              </p>
+                            )}
+                          </div>
+
+                          {canCancel && (
+                            <button
+                              type="button"
+                              disabled={isCancelling}
+                              onClick={() => handleCancelBooking(booking)}
+                              className="bg-transparent border-0 px-0 py-1 rounded-sm text-xs font-medium text-zinc-900 dark:text-white hover:text-red focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red transition-colors shrink-0 cursor-pointer disabled:opacity-60"
+                            >
+                              {isCancelling ? 'Cancelling...' : 'Cancel Booking'}
+                            </button>
                           )}
                         </div>
-
-                        {canCancel && (
-                          <button
-                            type="button"
-                            disabled={isCancelling}
-                            onClick={() => handleCancelBooking(booking)}
-                            className="px-3 py-2 rounded-xl text-xs font-mono bg-red/15 text-red border border-red/30 hover:bg-red/25 transition-colors shrink-0 cursor-pointer disabled:opacity-60"
-                          >
-                            {isCancelling ? 'Cancelling...' : 'Cancel Booking'}
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
+                      );
+                    })}
+                  </div>
+                </CollapsibleTablePreview>
               )}
-            </div>
+            </section>
           </div>
         )}
 

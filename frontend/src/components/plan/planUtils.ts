@@ -264,7 +264,7 @@ export function toRoutineExercise(ex: ExerciseItem): RoutineExercise {
   };
 }
 
-// Pick sample exercises from loaded dataset for day's split
+// Pick sample exercises from loaded dataset for each active day's split
 export function buildInitialDailyRoutines(
   exercises: ExerciseItem[],
   weeklyWorkoutSplit: WorkoutSplitDay[]
@@ -274,17 +274,36 @@ export function buildInitialDailyRoutines(
   weeklyWorkoutSplit.forEach((day) => {
     if (!day.isRest) {
       const normalized = day.targetCategory.toLowerCase();
-      const sample = exercises
-        .filter(
-          (e) =>
-            e.body_part.toLowerCase().includes(normalized) ||
-            e.category.toLowerCase().includes(normalized)
-        )
-        .slice(0, 4);
+      const matched = exercises.filter(
+        (e) =>
+          e.body_part.toLowerCase().includes(normalized) ||
+          e.category.toLowerCase().includes(normalized)
+      );
+      const sample = (matched.length > 0 ? matched : exercises).slice(0, 4);
       initial[day.dayNumber] = sample.map(toRoutineExercise);
     }
   });
   return initial;
+}
+
+/**
+ * Reconcile persisted daily routines against the current 7-day split so every
+ * active day has exercises and rest days never carry stale routines.
+ */
+export function reconcileDailyRoutines(
+  savedRoutines: Record<number, RoutineExercise[]> | null | undefined,
+  exercises: ExerciseItem[],
+  weeklyWorkoutSplit: WorkoutSplitDay[]
+): Record<number, RoutineExercise[]> {
+  const defaults = buildInitialDailyRoutines(exercises, weeklyWorkoutSplit);
+  const reconciled: Record<number, RoutineExercise[]> = {};
+  for (const day of weeklyWorkoutSplit) {
+    if (day.isRest) continue;
+    const existing = savedRoutines?.[day.dayNumber];
+    reconciled[day.dayNumber] =
+      Array.isArray(existing) && existing.length > 0 ? existing : (defaults[day.dayNumber] ?? []);
+  }
+  return reconciled;
 }
 
 // Calculate Metrics: Age, BMI, Estimated 1RM, Calorie Target
@@ -385,90 +404,150 @@ function getTargetCategory(focus: FocusArea): string {
   switch (focus) {
     case 'arm': return 'upper arms';
     case 'shoulder': return 'shoulders';
-    case 'leg': return 'upper legs';
+    case 'leg':
+    case 'butt':
+      return 'upper legs';
     case 'abs': return 'waist';
+    case 'full body': return 'chest';
     default: return focus;
   }
 }
 
-// Filter 7-day personalized workout split based on user plan focus
-export function buildWeeklyWorkoutSplit(selectedFocus: FocusArea[], frequency: number): WorkoutSplitDay[] {
-  const isFullBody = selectedFocus.includes('full body');
-  const firstFocus = selectedFocus[0] || 'chest';
-  const secondFocus = selectedFocus[1] || 'back';
+const DAY_NAMES = [
+  'Day 1 • Monday',
+  'Day 2 • Tuesday',
+  'Day 3 • Wednesday',
+  'Day 4 • Thursday',
+  'Day 5 • Friday',
+  'Day 6 • Saturday',
+  'Day 7 • Sunday',
+] as const;
 
-  let day2Title = 'Rest & Deep Muscle Recovery';
-  if (frequency >= 3) {
-    day2Title = isFullBody ? 'Lower Body & Core Drive' : `${secondFocus.toUpperCase()} Strength & Pull`;
+const ACTIVE_DAYS_BY_FREQUENCY: Record<number, readonly number[]> = {
+  1: [1],
+  2: [1, 4],
+  3: [1, 3, 5],
+  4: [1, 2, 4, 5],
+  5: [1, 2, 3, 5, 6],
+  6: [1, 2, 3, 4, 5, 6],
+  7: [1, 2, 3, 4, 5, 6, 7],
+};
+
+const REST_TITLES_BY_DAY: Record<number, string> = {
+  1: 'Active Recovery Day',
+  2: 'Rest & Deep Muscle Recovery',
+  3: 'Mobility, Foam Rolling & Walk',
+  4: 'Mid-Week Rest',
+  5: 'Rest & Conditioning Recovery',
+  6: 'Weekend Active Recovery',
+  7: 'Full Rest & Meal Prep Sunday',
+};
+
+interface WorkoutSlotTemplate {
+  focusTitle: string;
+  targetCategory: string;
+  duration: string;
+  intensity: string;
+}
+
+function buildWorkoutSlots(selectedFocus: FocusArea[], frequency: number): WorkoutSlotTemplate[] {
+  const focusList: FocusArea[] = selectedFocus.length > 0 ? selectedFocus : ['chest'];
+  const primaryFocus = focusList[0];
+  const isFullBody = focusList.includes('full body');
+
+  if (isFullBody) {
+    const fullBodyTemplates: WorkoutSlotTemplate[] = [
+      { focusTitle: 'Full Body Hypertrophy', targetCategory: 'chest', duration: '50-60 min', intensity: 'High Volume' },
+      { focusTitle: 'Lower Body & Core Drive', targetCategory: 'upper legs', duration: '45-55 min', intensity: 'Moderate-Heavy' },
+      { focusTitle: 'Full Body Functional Blitz', targetCategory: 'back', duration: '50 min', intensity: 'Balanced Strength' },
+      { focusTitle: 'Cardio Engine & Functional Core', targetCategory: 'waist', duration: '40-50 min', intensity: 'Metabolic Pace' },
+      { focusTitle: 'Upper Body Power & Push', targetCategory: 'shoulders', duration: '45-55 min', intensity: 'Moderate-Heavy' },
+      { focusTitle: 'Posterior Chain & Glutes Strength', targetCategory: 'upper legs', duration: '50 min', intensity: 'Heavy Compound' },
+      { focusTitle: 'Full Body Athletic Mobility & Flow', targetCategory: 'waist', duration: '40 min', intensity: 'Conditioning' },
+    ];
+    return Array.from({ length: frequency }, (_, idx) => fullBodyTemplates[idx % fullBodyTemplates.length]);
   }
 
-  let day5Title = 'Rest Day';
-  if (frequency >= 5) day5Title = 'Legs & Glutes Power Station';
-  else if (frequency === 3) day5Title = 'Full Body Functional Blitz';
+  const slotTemplates: WorkoutSlotTemplate[] = focusList.map((focus, idx) => ({
+    focusTitle: idx === 0 ? `${focus.toUpperCase()} Power & Definition` : `${focus.toUpperCase()} Strength & Pull`,
+    targetCategory: getTargetCategory(focus),
+    duration: idx === 0 ? '50-60 min' : '45-55 min',
+    intensity: idx === 0 ? 'High Volume' : 'Moderate-Heavy',
+  }));
 
-  return [
+  const complementaryPool: WorkoutSlotTemplate[] = [
     {
-      dayNumber: 1,
-      dayName: 'Day 1 • Monday',
-      focusTitle: isFullBody ? 'Full Body Hypertrophy' : `${firstFocus.toUpperCase()} Power & Definition`,
-      targetCategory: isFullBody ? 'chest' : getTargetCategory(firstFocus),
+      focusTitle: `${primaryFocus.toUpperCase()} Compound Overload`,
+      targetCategory: getTargetCategory(primaryFocus),
       duration: '50-60 min',
-      intensity: 'High Volume',
-      isRest: false,
-    },
-    {
-      dayNumber: 2,
-      dayName: 'Day 2 • Tuesday',
-      focusTitle: day2Title,
-      targetCategory: isFullBody ? 'upper legs' : getTargetCategory(secondFocus),
-      duration: frequency >= 3 ? '45-55 min' : 'Active Rest',
-      intensity: frequency >= 3 ? 'Moderate-Heavy' : 'Recovery',
-      isRest: frequency < 3,
-    },
-    {
-      dayNumber: 3,
-      dayName: 'Day 3 • Wednesday',
-      focusTitle: frequency >= 4 ? 'Cardio Engine & Functional Core' : 'Mobility, Foam Rolling & Walk',
-      targetCategory: 'waist',
-      duration: frequency >= 4 ? '40-50 min' : 'Active Rest',
-      intensity: 'Metabolic Pace',
-      isRest: frequency < 4,
-    },
-    {
-      dayNumber: 4,
-      dayName: 'Day 4 • Thursday',
-      focusTitle: frequency >= 4 ? `${firstFocus.toUpperCase()} Compound Overload` : 'Mid-Week Rest',
-      targetCategory: getTargetCategory(firstFocus),
-      duration: frequency >= 4 ? '50-60 min' : 'Rest Day',
       intensity: 'Progressive Overload',
-      isRest: frequency < 4,
     },
     {
-      dayNumber: 5,
-      dayName: 'Day 5 • Friday',
-      focusTitle: day5Title,
+      focusTitle: 'Cardio Engine & Functional Core',
+      targetCategory: 'waist',
+      duration: '40-50 min',
+      intensity: 'Metabolic Pace',
+    },
+    {
+      focusTitle: 'Legs & Glutes Power Station',
       targetCategory: 'upper legs',
       duration: '55 min',
       intensity: 'Heavy Compound',
-      isRest: frequency < 3 || frequency === 4,
     },
     {
-      dayNumber: 6,
-      dayName: 'Day 6 • Saturday',
-      focusTitle: frequency >= 6 ? 'Shoulders, Arms & Weak Point Pump' : 'Weekend Active Recovery',
+      focusTitle: 'Shoulders, Arms & Weak Point Pump',
       targetCategory: 'shoulders',
-      duration: frequency >= 6 ? '45 min' : 'Active Recovery',
+      duration: '45 min',
       intensity: 'Hypertrophy Burnout',
-      isRest: frequency < 6,
-    },
-    {
-      dayNumber: 7,
-      dayName: 'Day 7 • Sunday',
-      focusTitle: frequency === 7 ? 'Full Body Athletic Mobility & Flow' : 'Full Rest & Meal Prep Sunday',
-      targetCategory: 'waist',
-      duration: frequency === 7 ? '40 min' : 'Full Rest',
-      intensity: 'Restorative',
-      isRest: frequency < 7,
     },
   ];
+
+  let poolIdx = 0;
+  while (slotTemplates.length < frequency) {
+    slotTemplates.push(complementaryPool[poolIdx % complementaryPool.length]);
+    poolIdx += 1;
+  }
+
+  return slotTemplates.slice(0, frequency);
+}
+
+/**
+ * Build a 7-day weekly split guaranteeing exactly N workout days and (7 - N) rest days
+ * across all supported frequencies (clamped to 1..7).
+ */
+export function buildWeeklyWorkoutSplit(selectedFocus: FocusArea[], frequency: number): WorkoutSplitDay[] {
+  const safeFreq = Number.isFinite(frequency) ? Math.round(frequency) : 1;
+  const clampedFreq = Math.min(7, Math.max(1, safeFreq));
+  const activeDays = ACTIVE_DAYS_BY_FREQUENCY[clampedFreq];
+  const workoutSlots = buildWorkoutSlots(selectedFocus, clampedFreq);
+  const slotByDay = new Map<number, WorkoutSlotTemplate>();
+  activeDays.forEach((dayNum, idx) => {
+    slotByDay.set(dayNum, workoutSlots[idx]);
+  });
+
+  return DAY_NAMES.map((dayName, idx) => {
+    const dayNumber = idx + 1;
+    const workout = slotByDay.get(dayNumber);
+    if (workout) {
+      return {
+        dayNumber,
+        dayName,
+        focusTitle: workout.focusTitle,
+        targetCategory: workout.targetCategory,
+        duration: workout.duration,
+        intensity: workout.intensity,
+        isRest: false,
+      };
+    }
+
+    return {
+      dayNumber,
+      dayName,
+      focusTitle: REST_TITLES_BY_DAY[dayNumber] ?? 'Rest & Recovery',
+      targetCategory: 'waist',
+      duration: dayNumber === 7 ? 'Full Rest' : 'Active Rest',
+      intensity: dayNumber === 7 ? 'Restorative' : 'Recovery',
+      isRest: true,
+    };
+  });
 }

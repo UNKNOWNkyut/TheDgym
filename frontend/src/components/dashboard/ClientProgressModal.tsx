@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { AnimatePresence } from 'framer-motion';
 import {
   Activity,
   Dumbbell,
@@ -10,6 +11,15 @@ import {
   Utensils,
   X,
 } from 'lucide-react';
+import {
+  AnimatedTableRow,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/animated-table-rows';
 import { api } from '@/services/api';
 import type {
   ClientProgressReport,
@@ -263,21 +273,21 @@ function ClientProgressModalContent({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl border border-zinc-800 bg-[#0a0a0e] p-6 shadow-2xl space-y-5"
+        className="w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl border border-zinc-800 bg-surface p-6 shadow-2xl space-y-5"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-zinc-800">
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="px-2 py-0.5 rounded-md text-[10px] font-mono uppercase tracking-widest bg-red/15 text-red border border-red/30">
+              <span className="px-2 py-0.5 rounded-md text-[10px] uppercase tracking-widest bg-red/15 text-red border border-red/30">
                 Athlete Progress Report
               </span>
               {report?.member_code && (
                 <span className="text-xs font-mono text-zinc-400">{report.member_code}</span>
               )}
               {report?.active_plan_name && (
-                <span className="text-xs font-mono text-zinc-500">
+                <span className="text-xs text-zinc-500">
                   • {report.active_plan_name}
                 </span>
               )}
@@ -288,7 +298,7 @@ function ClientProgressModalContent({
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="inline-flex rounded-lg border border-zinc-800 bg-zinc-900/70 p-0.5 text-xs font-mono">
+            <div className="inline-flex rounded-lg border border-zinc-800 bg-zinc-900/70 p-0.5 text-xs">
               {(['overview', 'log', 'plan'] as const).map((tab) => (
                 <button
                   key={tab}
@@ -316,13 +326,13 @@ function ClientProgressModalContent({
         </div>
 
         {error && (
-          <div className="p-3 rounded-xl border border-red/30 bg-red/10 text-xs font-mono text-red-200">
+          <div className="p-3 rounded-xl border border-red/30 bg-red/10 text-xs text-red-200">
             {error}
           </div>
         )}
 
         {loading && !report ? (
-          <div className="py-16 text-center text-sm font-mono text-zinc-400">
+          <div className="py-16 text-center text-sm text-zinc-400">
             Loading client workouts, nutrition blueprint, and biometric progress...
           </div>
         ) : activeTab === 'log' ? (
@@ -330,19 +340,19 @@ function ClientProgressModalContent({
             {/* Strength & Overload */}
             <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-mono uppercase tracking-wider text-zinc-300 flex items-center gap-1.5">
+                <span className="text-xs uppercase tracking-wider text-zinc-300 flex items-center gap-1.5">
                   <Dumbbell className="w-3.5 h-3.5 text-red" />
                   Strength &amp; Progressive Overload
                 </span>
                 {computedPreviewVolume && (
-                  <span className="text-xs font-mono text-red">
+                  <span className="text-xs text-red">
                     Volume: {computedPreviewVolume} kg
                   </span>
                 )}
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="col-span-2">
-                  <label className="text-[11px] font-mono text-zinc-400">Exercise Name</label>
+                  <label className="text-[11px] text-zinc-400">Exercise Name</label>
                   <input
                     value={exerciseName}
                     onChange={(e) => setExerciseName(e.target.value)}
@@ -351,7 +361,7 @@ function ClientProgressModalContent({
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-mono text-zinc-400">Load (kg)</label>
+                  <label className="text-[11px] text-zinc-400">Load (kg)</label>
                   <input
                     type="number"
                     step="0.5"
@@ -362,7 +372,7 @@ function ClientProgressModalContent({
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-mono text-zinc-400">Sets × Reps</label>
+                  <label className="text-[11px] text-zinc-400">Sets × Reps</label>
                   <div className="flex gap-1.5">
                     <input
                       type="number"
@@ -381,7 +391,7 @@ function ClientProgressModalContent({
                   </div>
                 </div>
                 <div>
-                  <label className="text-[11px] font-mono text-zinc-400">RPE (1–10)</label>
+                  <label className="text-[11px] text-zinc-400">RPE (1–10)</label>
                   <input
                     type="number"
                     step="0.5"
@@ -394,7 +404,7 @@ function ClientProgressModalContent({
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-mono text-zinc-400">RIR</label>
+                  <label className="text-[11px] text-zinc-400">RIR</label>
                   <input
                     type="number"
                     min="0"
@@ -406,7 +416,7 @@ function ClientProgressModalContent({
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-mono text-zinc-400">Rest (sec)</label>
+                  <label className="text-[11px] text-zinc-400">Rest (sec)</label>
                   <input
                     type="number"
                     value={restSeconds}
@@ -416,7 +426,7 @@ function ClientProgressModalContent({
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-mono text-zinc-400">Resting HR (bpm)</label>
+                  <label className="text-[11px] text-zinc-400">Resting HR (bpm)</label>
                   <input
                     type="number"
                     value={rhr}
@@ -430,13 +440,13 @@ function ClientProgressModalContent({
 
             {/* Body Composition & Tape */}
             <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 space-y-3">
-              <span className="text-xs font-mono uppercase tracking-wider text-zinc-300 flex items-center gap-1.5">
+              <span className="text-xs uppercase tracking-wider text-zinc-300 flex items-center gap-1.5">
                 <Ruler className="w-3.5 h-3.5 text-red" />
                 Body Composition &amp; Tape Measurements (cm / kg)
               </span>
               <div className="grid grid-cols-2 sm:grid-cols-6 gap-3">
                 <div>
-                  <label className="text-[11px] font-mono text-zinc-400">Weight (kg)</label>
+                  <label className="text-[11px] text-zinc-400">Weight (kg)</label>
                   <input
                     type="number"
                     step="0.1"
@@ -447,7 +457,7 @@ function ClientProgressModalContent({
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-mono text-zinc-400">Waist</label>
+                  <label className="text-[11px] text-zinc-400">Waist</label>
                   <input
                     type="number"
                     step="0.1"
@@ -458,7 +468,7 @@ function ClientProgressModalContent({
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-mono text-zinc-400">Chest</label>
+                  <label className="text-[11px] text-zinc-400">Chest</label>
                   <input
                     type="number"
                     step="0.1"
@@ -469,7 +479,7 @@ function ClientProgressModalContent({
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-mono text-zinc-400">Hips</label>
+                  <label className="text-[11px] text-zinc-400">Hips</label>
                   <input
                     type="number"
                     step="0.1"
@@ -480,7 +490,7 @@ function ClientProgressModalContent({
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-mono text-zinc-400">Arms</label>
+                  <label className="text-[11px] text-zinc-400">Arms</label>
                   <input
                     type="number"
                     step="0.1"
@@ -491,7 +501,7 @@ function ClientProgressModalContent({
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-mono text-zinc-400">Thighs</label>
+                  <label className="text-[11px] text-zinc-400">Thighs</label>
                   <input
                     type="number"
                     step="0.1"
@@ -503,7 +513,7 @@ function ClientProgressModalContent({
                 </div>
               </div>
               <div>
-                <label className="text-[11px] font-mono text-zinc-400">Coach Notes / Recovery Feedback</label>
+                <label className="text-[11px] text-zinc-400">Coach Notes / Recovery Feedback</label>
                 <textarea
                   rows={2}
                   value={entryNotes}
@@ -518,14 +528,14 @@ function ClientProgressModalContent({
               <button
                 type="button"
                 onClick={() => setActiveTab('overview')}
-                className="px-4 py-2 rounded-xl border border-zinc-800 text-xs font-mono text-zinc-300 hover:text-white cursor-pointer"
+                className="px-4 py-2 rounded-xl border border-zinc-800 text-xs text-zinc-300 hover:text-white cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={savingEntry}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red hover:bg-red-hover text-white text-xs font-mono font-semibold cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red hover:bg-red-hover text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
               >
                 <Plus className="w-3.5 h-3.5" />
                 {savingEntry ? 'Saving...' : 'Save Progress Snapshot'}
@@ -535,7 +545,7 @@ function ClientProgressModalContent({
         ) : activeTab === 'plan' ? (
           <form onSubmit={handleSavePlan} className="space-y-4">
             <div>
-              <label className="text-xs font-mono text-zinc-400">Primary Training Goal</label>
+              <label className="text-xs text-zinc-400">Primary Training Goal</label>
               <input
                 value={goalFocus}
                 onChange={(e) => setGoalFocus(e.target.value)}
@@ -544,7 +554,7 @@ function ClientProgressModalContent({
               />
             </div>
             <div>
-              <label className="text-xs font-mono text-zinc-400">Assigned Workout Plan Summary</label>
+              <label className="text-xs text-zinc-400">Assigned Workout Plan Summary</label>
               <textarea
                 rows={3}
                 value={workoutSummary}
@@ -554,7 +564,7 @@ function ClientProgressModalContent({
               />
             </div>
             <div>
-              <label className="text-xs font-mono text-zinc-400">Assigned Meal Plan Summary</label>
+              <label className="text-xs text-zinc-400">Assigned Meal Plan Summary</label>
               <textarea
                 rows={3}
                 value={mealSummary}
@@ -567,14 +577,14 @@ function ClientProgressModalContent({
               <button
                 type="button"
                 onClick={() => setActiveTab('overview')}
-                className="px-4 py-2 rounded-xl border border-zinc-800 text-xs font-mono text-zinc-300 hover:text-white cursor-pointer"
+                className="px-4 py-2 rounded-xl border border-zinc-800 text-xs text-zinc-300 hover:text-white cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={savingPlan}
-                className="px-4 py-2 rounded-xl bg-red hover:bg-red-hover text-white text-xs font-mono font-semibold cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 rounded-xl bg-red hover:bg-red-hover text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
               >
                 {savingPlan ? 'Saving...' : 'Save Assigned Plan'}
               </button>
@@ -586,12 +596,12 @@ function ClientProgressModalContent({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
+                  <span className="text-[11px] uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
                     <Dumbbell className="w-3.5 h-3.5 text-red" />
                     Active Workout Plan
                   </span>
                   {report?.assigned_plan?.goal_focus && (
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-800 text-zinc-300">
+                    <span className="text-[10px] px-2 py-0.5 rounded bg-zinc-800 text-zinc-300">
                       {report.assigned_plan.goal_focus}
                     </span>
                   )}
@@ -605,7 +615,7 @@ function ClientProgressModalContent({
                     {workoutSplit.slice(0, 7).map((d, i) => (
                       <span
                         key={`${d.day || i}`}
-                        className="px-2 py-0.5 rounded border border-zinc-800 bg-zinc-950 text-[10px] font-mono text-zinc-300"
+                        className="px-2 py-0.5 rounded border border-zinc-800 bg-zinc-950 text-[10px] text-zinc-300"
                       >
                         {d.day || `Day ${i + 1}`}: {d.focus || 'Workout'}
                       </span>
@@ -615,7 +625,7 @@ function ClientProgressModalContent({
               </div>
 
               <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 space-y-2.5">
-                <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
+                <span className="text-[11px] uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
                   <Utensils className="w-3.5 h-3.5 text-red" />
                   Active Meal Plan
                 </span>
@@ -628,7 +638,7 @@ function ClientProgressModalContent({
                     {mealItems.slice(0, 4).map((m, i) => (
                       <div
                         key={`${m.badge || i}`}
-                        className="px-2 py-1 rounded border border-zinc-800 bg-zinc-950 text-[10px] font-mono text-zinc-300 truncate"
+                        className="px-2 py-1 rounded border border-zinc-800 bg-zinc-950 text-[10px] text-zinc-300 truncate"
                       >
                         <span className="text-red">{m.badge || `M${i + 1}`}:</span> {m.title}
                       </div>
@@ -643,7 +653,7 @@ function ClientProgressModalContent({
               {/* Strength & Overload */}
               <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-mono uppercase text-zinc-400 flex items-center gap-1.5">
+                  <span className="text-[11px] uppercase text-zinc-400 flex items-center gap-1.5">
                     <Dumbbell className="w-3.5 h-3.5 text-red" /> Strength &amp; Overload
                   </span>
                   {volumeTrend.length > 1 && (
@@ -664,12 +674,12 @@ function ClientProgressModalContent({
                       ? `${latestStrength.weight_kg} kg load`
                       : 'No strength log yet'}
                 </p>
-                <p className="text-[11px] font-mono text-zinc-400">
+                <p className="text-[11px] text-zinc-400">
                   {latestStrength?.exercise_name
                     ? `${latestStrength.exercise_name}: ${latestStrength.sets ?? '-'}×${latestStrength.reps ?? '-'} @ ${latestStrength.weight_kg ?? '-'}kg`
                     : 'Log load, sets, reps & RPE'}
                 </p>
-                <div className="flex gap-3 text-[11px] font-mono text-zinc-300 pt-1 border-t border-zinc-800/80">
+                <div className="flex gap-3 text-[11px] text-zinc-300 pt-1 border-t border-zinc-800/80">
                   <span>RPE: {latestStrength?.rpe ?? '—'}</span>
                   <span>RIR: {latestStrength?.rir ?? '—'}</span>
                   <span>Rest: {latestStrength?.rest_seconds ? `${latestStrength.rest_seconds}s` : '—'}</span>
@@ -679,7 +689,7 @@ function ClientProgressModalContent({
               {/* Body Composition */}
               <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-mono uppercase text-zinc-400 flex items-center gap-1.5">
+                  <span className="text-[11px] uppercase text-zinc-400 flex items-center gap-1.5">
                     <Scale className="w-3.5 h-3.5 text-red" /> Body Composition
                   </span>
                   {weightTrend.length > 1 && (
@@ -698,7 +708,7 @@ function ClientProgressModalContent({
                     ? `${latestBody.body_weight_kg} kg`
                     : 'No weigh-in yet'}
                 </p>
-                <div className="grid grid-cols-3 gap-x-2 gap-y-1 text-[11px] font-mono text-zinc-400">
+                <div className="grid grid-cols-3 gap-x-2 gap-y-1 text-[11px] text-zinc-400">
                   <span>Waist: {latestBody?.waist_cm ?? '—'}</span>
                   <span>Hips: {latestBody?.hips_cm ?? '—'}</span>
                   <span>Chest: {latestBody?.chest_cm ?? '—'}</span>
@@ -709,7 +719,7 @@ function ClientProgressModalContent({
 
               {/* Cardio, Recovery & Consistency */}
               <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-4 space-y-2">
-                <span className="text-[11px] font-mono uppercase text-zinc-400 flex items-center gap-1.5">
+                <span className="text-[11px] uppercase text-zinc-400 flex items-center gap-1.5">
                   <HeartPulse className="w-3.5 h-3.5 text-red" /> Cardio &amp; Consistency
                 </span>
                 <p className="text-lg font-bold text-white flex items-center gap-2">
@@ -720,11 +730,11 @@ function ClientProgressModalContent({
                   </span>
                   <Flame className="w-4 h-4 text-red" />
                 </p>
-                <p className="text-[11px] font-mono text-zinc-400">
+                <p className="text-[11px] text-zinc-400">
                   {report?.attendance.visits_last_30_days ?? 0} visits (30d) •{' '}
                   {report?.attendance.completed_pt_sessions ?? 0} PT completed
                 </p>
-                <p className="text-[11px] font-mono text-zinc-300 pt-1 border-t border-zinc-800/80">
+                <p className="text-[11px] text-zinc-300 pt-1 border-t border-zinc-800/80">
                   Last Visit: {formatShortDate(report?.attendance.last_visit_at)} • Streak:{' '}
                   {report?.attendance.active_week_streak ?? 0} wks
                 </p>
@@ -734,21 +744,21 @@ function ClientProgressModalContent({
             {/* Historical Trend Entries */}
             <div className="rounded-xl border border-zinc-800 bg-zinc-900/40 overflow-hidden">
               <div className="px-4 py-3 border-b border-zinc-800 flex items-center justify-between">
-                <span className="text-xs font-mono uppercase tracking-wider text-zinc-300 flex items-center gap-1.5">
+                <span className="text-xs uppercase tracking-wider text-zinc-300 flex items-center gap-1.5">
                   <Activity className="w-3.5 h-3.5 text-red" />
                   Historical Progress Log ({entries.length})
                 </span>
                 <button
                   type="button"
                   onClick={() => setActiveTab('log')}
-                  className="text-xs font-mono text-red hover:underline cursor-pointer"
+                  className="text-xs text-red hover:underline cursor-pointer"
                 >
                   + Record New Check-in
                 </button>
               </div>
 
               {entries.length === 0 ? (
-                <div className="p-6 text-center text-xs font-mono text-zinc-500">
+                <div className="p-6 text-center text-xs text-zinc-500">
                   No structured progress entries recorded yet.
                   {report?.recent_coach_notes && report.recent_coach_notes.length > 0 && (
                     <div className="mt-3 text-left max-w-xl mx-auto space-y-1 text-zinc-300">
@@ -762,52 +772,54 @@ function ClientProgressModalContent({
                   )}
                 </div>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse text-xs">
-                    <thead>
-                      <tr className="border-b border-zinc-800 text-[10px] font-mono uppercase text-zinc-500">
-                        <th className="py-2.5 px-3">Date</th>
-                        <th className="py-2.5 px-3">Lift &amp; Overload</th>
-                        <th className="py-2.5 px-3">Volume / RPE / Rest</th>
-                        <th className="py-2.5 px-3">Body &amp; Tape (cm)</th>
-                        <th className="py-2.5 px-3">RHR / Notes</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-zinc-800/60">
-                      {entries.slice(0, 12).map((entry) => (
-                        <tr key={entry.id} className="hover:bg-white/[0.02]">
-                          <td className="py-2.5 px-3 font-mono text-zinc-400 whitespace-nowrap">
-                            {formatShortDate(entry.recorded_at)}
-                          </td>
-                          <td className="py-2.5 px-3 text-white font-medium">
-                            {entry.exercise_name
-                              ? `${entry.exercise_name} (${entry.weight_kg ?? '-'}kg • ${entry.sets ?? '-'}×${entry.reps ?? '-'})`
-                              : 'Body / Cardio Check'}
-                          </td>
-                          <td className="py-2.5 px-3 font-mono text-zinc-300">
-                            {entry.training_volume != null ? `${entry.training_volume} kg` : '—'}
-                            {entry.rpe != null ? ` • RPE ${entry.rpe}` : ''}
-                            {entry.rir != null ? ` • RIR ${entry.rir}` : ''}
-                            {entry.rest_seconds != null ? ` • ${entry.rest_seconds}s` : ''}
-                          </td>
-                          <td className="py-2.5 px-3 font-mono text-zinc-400">
-                            {entry.body_weight_kg != null ? `${entry.body_weight_kg}kg` : '—'}
-                            {entry.waist_cm != null ? ` • W:${entry.waist_cm}` : ''}
-                            {entry.chest_cm != null ? ` C:${entry.chest_cm}` : ''}
-                            {entry.arms_cm != null ? ` A:${entry.arms_cm}` : ''}
-                          </td>
-                          <td className="py-2.5 px-3 text-zinc-300">
-                            {entry.resting_heart_rate != null && (
-                              <span className="font-mono text-red mr-2">
-                                {entry.resting_heart_rate} bpm
-                              </span>
-                            )}
-                            {entry.notes || '—'}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                <div className="bg-transparent border-0 rounded-none">
+                  <Table className="text-xs">
+                    <TableHeader>
+                      <TableRow className="hover:bg-transparent">
+                        <TableHead className="!h-10 !px-3">Date</TableHead>
+                        <TableHead className="!h-10 !px-3">Lift &amp; Overload</TableHead>
+                        <TableHead className="!h-10 !px-3">Volume / RPE / Rest</TableHead>
+                        <TableHead className="!h-10 !px-3">Body &amp; Tape (cm)</TableHead>
+                        <TableHead className="!h-10 !px-3">RHR / Notes</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      <AnimatePresence initial={false}>
+                        {entries.slice(0, 12).map((entry, idx) => (
+                          <AnimatedTableRow key={entry.id} index={idx}>
+                            <TableCell className="!py-3 !px-3 text-zinc-400 whitespace-nowrap tabular-nums">
+                              {formatShortDate(entry.recorded_at)}
+                            </TableCell>
+                            <TableCell className="!py-3 !px-3 text-white font-medium">
+                              {entry.exercise_name
+                                ? `${entry.exercise_name} (${entry.weight_kg ?? '-'}kg • ${entry.sets ?? '-'}×${entry.reps ?? '-'})`
+                                : 'Body / Cardio Check'}
+                            </TableCell>
+                            <TableCell className="!py-3 !px-3 text-zinc-300 tabular-nums">
+                              {entry.training_volume != null ? `${entry.training_volume} kg` : '—'}
+                              {entry.rpe != null ? ` • RPE ${entry.rpe}` : ''}
+                              {entry.rir != null ? ` • RIR ${entry.rir}` : ''}
+                              {entry.rest_seconds != null ? ` • ${entry.rest_seconds}s` : ''}
+                            </TableCell>
+                            <TableCell className="!py-3 !px-3 text-zinc-400 tabular-nums">
+                              {entry.body_weight_kg != null ? `${entry.body_weight_kg}kg` : '—'}
+                              {entry.waist_cm != null ? ` • W:${entry.waist_cm}` : ''}
+                              {entry.chest_cm != null ? ` C:${entry.chest_cm}` : ''}
+                              {entry.arms_cm != null ? ` A:${entry.arms_cm}` : ''}
+                            </TableCell>
+                            <TableCell className="!py-3 !px-3 text-zinc-300">
+                              {entry.resting_heart_rate != null && (
+                                <span className="text-red mr-2 tabular-nums">
+                                  {entry.resting_heart_rate} bpm
+                                </span>
+                              )}
+                              {entry.notes || '—'}
+                            </TableCell>
+                          </AnimatedTableRow>
+                        ))}
+                      </AnimatePresence>
+                    </TableBody>
+                  </Table>
                 </div>
               )}
             </div>
