@@ -30,6 +30,7 @@ from app.models.notification import Notification
 from app.models.pairing_session import PairingSession
 from app.models.prediction import Prediction
 from app.models.processed_customer import ProcessedCustomer
+from app.models.pt_payment import PTPayment
 from app.models.pt_session import PTSession
 from app.models.raw_transaction import RawTransaction
 from app.models.retention_strategy import RetentionStrategy
@@ -288,6 +289,18 @@ async def detach_and_delete_member(db: AsyncSession, member: Member) -> None:
             await db.delete(ms)
 
     await db.flush()
+
+    pt_session_ids = select(PTSession.id).where(PTSession.member_id == member_id)
+    await db.execute(
+        update(PTPayment)
+        .where(
+            or_(
+                PTPayment.member_id == member_id,
+                PTPayment.pt_session_id.in_(pt_session_ids),
+            )
+        )
+        .values(member_id=None, pt_session_id=None)
+    )
 
     for model, col in (
         (MemberKeycard, MemberKeycard.member_id),

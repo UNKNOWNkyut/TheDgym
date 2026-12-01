@@ -1,6 +1,6 @@
 from datetime import datetime
 from typing import List, Optional
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
 
 from app.models.user import UserRole
 
@@ -13,12 +13,12 @@ class UserRegister(BaseModel):
     full_name: str = Field(..., min_length=2, max_length=150, description="Full name of the user")
     phone: Optional[str] = Field(None, max_length=32)
     plan_slug: Optional[str] = Field(None, max_length=100)
-    face_descriptor: List[float] = Field(..., min_length=128, max_length=128)
-    liveness_passed: bool = Field(...)
-    id_type: str = Field(..., min_length=2, max_length=50)
+    face_descriptor: Optional[List[float]] = Field(None, min_length=128, max_length=128)
+    liveness_passed: Optional[bool] = Field(None)
+    id_type: Optional[str] = Field(None, min_length=2, max_length=50)
     id_number: Optional[str] = Field(None, max_length=64)
     id_ocr_name: Optional[str] = Field(None, max_length=150)
-    id_face_match_score: float = Field(..., ge=0.0, le=2.0)
+    id_face_match_score: Optional[float] = Field(None, ge=0.0, le=2.0)
     id_image_base64: Optional[str] = Field(None, max_length=2_200_000)
     live_image_base64: Optional[str] = Field(None, max_length=2_200_000)
 
@@ -106,9 +106,10 @@ class LoginUserPreview(BaseModel):
 
 class LoginChallengeResponse(BaseModel):
     requires_face_verification: bool = True
-    enrollment_required: bool
-    challenge_token: str
+    enrollment_required: bool = False
+    challenge_token: str = ""
     user: LoginUserPreview
+    authenticated_user: Optional[UserResponse] = None
 
 
 class FaceVerifyRequest(BaseModel):
@@ -152,6 +153,7 @@ class BiometricProvidersResponse(BaseModel):
     face_provider: str
     ocr_api_configured: bool
     face_api_configured: bool
+    biometric_verification_enabled: bool = True
 
 
 class AuditLogResponse(BaseModel):
@@ -169,3 +171,32 @@ class AuditLogResponse(BaseModel):
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class ForgotPasswordRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr
+
+
+class ForgotPasswordResponse(BaseModel):
+    message: str
+    dev_reset_url: Optional[str] = None
+
+
+class ResetPasswordRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    token: str = Field(..., min_length=16, max_length=256)
+    new_password: str = Field(..., min_length=8, max_length=128)
+    confirm_password: str = Field(..., min_length=8, max_length=128)
+
+    @model_validator(mode="after")
+    def passwords_match(self):
+        if self.new_password != self.confirm_password:
+            raise ValueError("New password and confirmation do not match.")
+        return self
+
+
+class ResetPasswordResponse(BaseModel):
+    message: str

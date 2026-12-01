@@ -1,4 +1,5 @@
-from datetime import datetime
+from datetime import date, datetime
+from decimal import Decimal
 from typing import List, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -118,6 +119,7 @@ class PTSessionCreate(BaseModel):
 
     trainer_id: Optional[int] = Field(None, ge=1)
     member_id: int = Field(..., ge=1)
+    package_id: Optional[str] = Field(None, max_length=64)
     scheduled_at: datetime
     duration_minutes: int = Field(default=60, ge=15, le=240)
     notes: Optional[str] = Field(None, max_length=1000)
@@ -129,6 +131,7 @@ class PTSessionBookCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     trainer_id: int = Field(..., ge=1)
+    package_id: Optional[str] = Field(None, max_length=64)
     scheduled_at: datetime
     duration_minutes: int = Field(default=60, ge=15, le=240)
     notes: Optional[str] = Field(None, max_length=1000)
@@ -165,6 +168,13 @@ class PTSessionResponse(BaseModel):
     member_id: int
     member_code: Optional[str] = None
     member_name: Optional[str] = None
+    package_id: Optional[str] = None
+    package_name: Optional[str] = None
+    price_php: Optional[Decimal] = None
+    payment_status: str = "unpaid"
+    payment_reference: Optional[str] = None
+    xendit_invoice_id: Optional[str] = None
+    xendit_invoice_url: Optional[str] = None
     scheduled_at: datetime
     duration_minutes: int
     status: PTSessionStatus
@@ -176,6 +186,47 @@ class PTSessionResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class TrainerPackageIncomeItem(BaseModel):
+    package_id: str
+    package_name: str
+    bookings_count: int
+    revenue: Decimal
+
+
+class TrainerIncomeTrendPoint(BaseModel):
+    label: str
+    start_date: date
+    end_date: date
+    income: Decimal
+    count: int = 0
+
+
+class TrainerPTPaymentItem(BaseModel):
+    id: int
+    pt_session_id: Optional[int] = None
+    member_name: str
+    member_code: Optional[str] = None
+    package_name: str
+    paid_amount: Decimal
+    payment_method: str
+    payment_reference: str
+    paid_at: datetime
+
+
+class TrainerIncomeResponse(BaseModel):
+    trainer_id: Optional[int] = None
+    period_label: str
+    start_date: Optional[date] = None
+    end_date: Optional[date] = None
+    total_income: Decimal
+    all_time_income: Decimal
+    paid_bookings_count: int
+    pending_unpaid_count: int = 0
+    package_breakdown: List[TrainerPackageIncomeItem] = []
+    trend: List[TrainerIncomeTrendPoint] = []
+    recent_payments: List[TrainerPTPaymentItem] = []
 
 
 class TrainerPublicResponse(BaseModel):

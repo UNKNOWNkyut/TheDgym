@@ -29,6 +29,7 @@ from app.routers import (
     payments_router,
     progress_router,
     pt_sessions_router,
+    reports_router,
     retention_router,
     uploads_router,
     users_router,
@@ -369,6 +370,7 @@ app.add_middleware(
         "X-Scanner-Key",
         "X-Scanner-API-Key",
     ],
+    expose_headers=["Content-Disposition"],
 )
 
 
@@ -393,6 +395,7 @@ app.include_router(notifications_router)
 app.include_router(access_control_router)
 app.include_router(payments_router)
 app.include_router(progress_router)
+app.include_router(reports_router)
 
 
 

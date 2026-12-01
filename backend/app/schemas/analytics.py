@@ -15,13 +15,23 @@ class ClassPopularityStat(BaseModel):
     total_enrollments: int
 
 
+class DailyVisitStat(BaseModel):
+    date: str
+    label: str
+    count: int
+
+
 class AnalyticsOverviewResponse(BaseModel):
     total_visits_this_month: int
     attendance_growth_pct: float
     active_members_count: int
     average_dwell_minutes: int
     peak_hour: str
+    period_start_date: Optional[str] = None
+    period_end_date: Optional[str] = None
+    period_label: Optional[str] = None
     hourly_distribution: List[HourlyCheckinStat]
+    daily_visits: List[DailyVisitStat] = []
     popular_classes: List[ClassPopularityStat]
 
 

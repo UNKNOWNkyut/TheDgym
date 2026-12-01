@@ -155,12 +155,19 @@ class ExpenseCategoryTotal(BaseModel):
 
 
 class FinanceSummaryResponse(BaseModel):
-    year: int
+    year: Optional[int] = None
     month: Optional[int] = None
+    start_date: Optional[date] = None
+    end_date: Optional[date] = None
+    period_label: Optional[str] = None
 
     membership_revenue: Decimal
+    pt_revenue: Decimal = Decimal("0.00")
+    total_revenue: Decimal = Decimal("0.00")
     total_expenses: Decimal
     profit: Decimal
+    expense_count: int = 0
+    payment_count: int = 0
 
     expenses_by_category: list[ExpenseCategoryTotal]
 
@@ -168,6 +175,28 @@ class FinanceSummaryResponse(BaseModel):
 class MonthlyFinancePoint(BaseModel):
     month: int
     month_name: str
+    revenue: Decimal
+    expenses: Decimal
+    net_income: Decimal
+
+
+class PaymentRecordResponse(BaseModel):
+    id: int
+    member_id: Optional[int] = None
+    member_name: str
+    member_code: Optional[str] = None
+    plan_name: str
+    paid_amount: Decimal
+    payment_method: str
+    payment_reference: Optional[str] = None
+    status: str
+    paid_at: datetime
+
+
+class FinanceTrendPoint(BaseModel):
+    label: str
+    start_date: date
+    end_date: date
     revenue: Decimal
     expenses: Decimal
     net_income: Decimal

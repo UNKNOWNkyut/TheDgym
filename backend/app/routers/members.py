@@ -3,7 +3,7 @@ Members router — CRUD endpoints for gym member management.
 Access: Admin and Staff only (read + create + update), Admin only (delete).
 """
 import re
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import List, Optional, Union
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import desc, select, func, or_, delete
@@ -29,7 +29,7 @@ from app.services.membership_activation import (
     expire_elapsed_memberships,
     real_member_filter_clause,
 )
-from app.services.overview_kpis import compute_overview_kpis
+from app.services.overview_kpis import compute_overview_kpis, resolve_date_range
 from app.services.pagination import (
     PaginatedPage,
     make_cache_key,
@@ -157,6 +157,8 @@ async def list_members(
     current_user: User = Depends(require_roles([UserRole.ADMIN, UserRole.STAFF, UserRole.TRAINER])),
     search: Optional[str] = Query(None, max_length=120, description="Search by name, email, phone, or member code"),
     status_filter: Optional[MemberStatus] = Query(None, alias="status"),
+    start_date: Optional[date] = Query(None),
+    end_date: Optional[date] = Query(None),
     skip: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=200),
     paginated: bool = Query(False),
@@ -165,11 +167,18 @@ async def list_members(
     if await expire_elapsed_memberships(db):
         await db.commit()
 
+    try:
+        resolved = resolve_date_range(start_date, end_date)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
     norm_search = search.strip() if search and search.strip() else None
     cache_key = make_cache_key(
         "members",
         search=norm_search,
         status=status_filter.value if status_filter else None,
+        start_date=resolved[0].isoformat() if resolved else None,
+        end_date=resolved[1].isoformat() if resolved else None,
         skip=skip,
         limit=limit,
         paginated=paginated,
@@ -183,6 +192,10 @@ async def list_members(
         .options(selectinload(Member.memberships).selectinload(MemberMembership.plan))
         .where(real_member_filter_clause())
     )
+
+    if resolved is not None:
+        _, _, start_dt, end_dt, _ = resolved
+        stmt = stmt.where(Member.joined_at >= start_dt, Member.joined_at < end_dt)
 
     if norm_search:
         search_term = f"%{norm_search}%"
@@ -239,13 +252,30 @@ async def list_members(
 
 @router.get("/stats", tags=["Members"])
 async def get_member_stats(
+    start_date: Optional[date] = Query(None),
+    end_date: Optional[date] = Query(None),
+    year: Optional[int] = Query(None, ge=2000, le=2100),
+    month: Optional[int] = Query(None, ge=1, le=12),
+    all_time: bool = Query(False),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_roles([UserRole.ADMIN, UserRole.STAFF, UserRole.TRAINER])),
 ):
     """Return aggregate member and business KPI statistics for the management dashboard."""
+    has_explicit_bounds = any(v is not None for v in (start_date, end_date, year, month))
+    if not (all_time and not has_explicit_bounds):
+        try:
+            resolve_date_range(start_date, end_date, year, month, default_current_month=True)
+        except ValueError as exc:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
     return await compute_overview_kpis(
         db,
         include_financials=(current_user.role == UserRole.ADMIN),
+        start_date=start_date,
+        end_date=end_date,
+        year=year,
+        month=month,
+        all_time=all_time,
     )
 
 

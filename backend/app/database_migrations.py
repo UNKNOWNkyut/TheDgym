@@ -336,6 +336,39 @@ async def run_startup_column_migrations(engine: AsyncEngine) -> None:
                 await conn.execute(text("ALTER TABLE audit_logs ADD COLUMN user_agent VARCHAR(255) NULL"))
                 logger.info("[MIGRATION] Added column audit_logs.user_agent")
 
+        pt_cols = await conn.run_sync(_get_existing_columns, "pt_sessions")
+        if pt_cols:
+            pt_migrations = (
+                ("package_id", "VARCHAR(64) NULL"),
+                ("package_name", "VARCHAR(150) NULL"),
+                ("price_php", "NUMERIC(10, 2) NULL"),
+                ("payment_status", "VARCHAR(20) NOT NULL DEFAULT 'unpaid'"),
+                ("payment_reference", "VARCHAR(100) NULL"),
+                ("xendit_invoice_id", "VARCHAR(128) NULL"),
+                ("xendit_invoice_url", "TEXT NULL"),
+            )
+            for col_name, col_ddl in pt_migrations:
+                if col_name not in pt_cols:
+                    await conn.execute(
+                        text(f"ALTER TABLE pt_sessions ADD COLUMN {col_name} {col_ddl}")
+                    )
+                    logger.info("[MIGRATION] Added column pt_sessions.%s", col_name)
+
+        pt_pay_cols = await conn.run_sync(_get_existing_columns, "pt_payments")
+        if pt_pay_cols:
+            pt_pay_indexes = await conn.run_sync(_get_existing_indexes, "pt_payments")
+            if "uq_pt_payments_payment_reference_nonempty" not in pt_pay_indexes:
+                await conn.execute(
+                    text(
+                        "CREATE UNIQUE INDEX IF NOT EXISTS uq_pt_payments_payment_reference_nonempty "
+                        "ON pt_payments (payment_reference) "
+                        "WHERE payment_reference IS NOT NULL AND payment_reference != ''"
+                    )
+                )
+                logger.info(
+                    "[MIGRATION] Created partial unique index uq_pt_payments_payment_reference_nonempty"
+                )
+
         composite_indexes = (
             ("audit_logs", "ix_audit_logs_created_id", "created_at, id"),
             ("audit_logs", "ix_audit_logs_outcome_created_id", "outcome, created_at, id"),

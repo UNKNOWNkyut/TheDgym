@@ -58,9 +58,11 @@ async def run_suite() -> None:
     from app.core.rate_limit import reset_rate_limit_state
 
     orig_keys = (settings.OCR_SPACE_API_KEY, settings.FACEPP_API_KEY, settings.FACEPP_API_SECRET)
+    orig_disable_bio = settings.DISABLE_BIOMETRIC_VERIFICATION
     settings.OCR_SPACE_API_KEY = ""
     settings.FACEPP_API_KEY = ""
     settings.FACEPP_API_SECRET = ""
+    settings.DISABLE_BIOMETRIC_VERIFICATION = False
     async with SessionLocal() as rl_reset_sess:
         await reset_rate_limit_state(rl_reset_sess)
 
@@ -663,6 +665,7 @@ async def run_suite() -> None:
             settings.FACEPP_API_KEY,
             settings.FACEPP_API_SECRET,
         ) = orig_keys
+        settings.DISABLE_BIOMETRIC_VERIFICATION = orig_disable_bio
         app.dependency_overrides.clear()
         await engine.dispose()
         tmp_dir.cleanup()

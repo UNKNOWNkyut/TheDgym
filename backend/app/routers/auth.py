@@ -7,11 +7,11 @@ from decimal import Decimal
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import null, select
+from sqlalchemy import func, null, select, update
 from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import settings
+from app.config import is_allowed_origin, settings
 from app.core.deps import extract_token_from_request, get_current_user
 from app.core.rate_limit import (
     rate_limit_auth,
@@ -28,12 +28,14 @@ from app.core.security import (
     hash_password,
     is_session_revoked_in_db,
     persist_revoked_token,
+    persist_user_session_revocation,
     verify_password,
 )
 from app.database import get_db
 from app.models.member import Member, MemberStatus
 from app.models.member_membership import MemberMembership, MembershipStatus
 from app.models.membership_plan import MembershipPlan
+from app.models.password_reset_token import PasswordResetToken
 from app.models.user import User, UserRole
 from app.models.user_biometric import UserBiometric
 from app.models.user_profile import UserProfile
@@ -41,6 +43,8 @@ from app.schemas.auth import (
     BiometricProvidersResponse,
     FaceEnrollRequest,
     FaceVerifyRequest,
+    ForgotPasswordRequest,
+    ForgotPasswordResponse,
     GoogleLoginRequest,
     LoginChallengeResponse,
     LoginUserPreview,
@@ -48,6 +52,8 @@ from app.schemas.auth import (
     OcrScanResponse,
     RegistrationIdentityVerifyRequest,
     RegistrationIdentityVerifyResponse,
+    ResetPasswordRequest,
+    ResetPasswordResponse,
     TokenResponse,
     UserLogin,
     UserRegister,
@@ -55,6 +61,7 @@ from app.schemas.auth import (
 )
 from app.init_members import generate_member_code
 from app.services.audit import record_audit_log
+from app.services.email_service import send_password_reset_email
 from app.services.membership_activation import (
     broadcast_admin_user_registration,
     expire_elapsed_memberships,
@@ -446,6 +453,27 @@ async def _issue_auth_response(user: User, response: Response, db: AsyncSession)
     return TokenResponse(token_type="cookie", user=user_resp)
 
 
+async def _issue_direct_login_challenge_response(
+    user: User,
+    response: Response,
+    db: AsyncSession,
+) -> LoginChallengeResponse:
+    """Issue immediate session cookie when biometric verification is disabled in dev."""
+    token_res = await _issue_auth_response(user, response, db)
+    return LoginChallengeResponse(
+        requires_face_verification=False,
+        enrollment_required=False,
+        challenge_token="",
+        user=LoginUserPreview(
+            id=user.id,
+            email=user.email,
+            full_name=user.full_name,
+            role=user.role,
+        ),
+        authenticated_user=token_res.user,
+    )
+
+
 @router.post(
     "/verify-registration-identity",
     response_model=RegistrationIdentityVerifyResponse,
@@ -496,18 +524,33 @@ async def register(
     response: Response,
     db: AsyncSession = Depends(get_db),
 ):
-    """Register a new user account with mandatory ID verification + face biometric enrollment."""
+    """Register a new user account with ID/face biometric enrollment (unless dev bypass is enabled)."""
     normalized_email = user_in.email.lower().strip()
 
-    validated_descriptor = _validate_enrollment_biometrics(
-        liveness_passed=user_in.liveness_passed,
-        face_descriptor=user_in.face_descriptor,
-        id_face_match_score=user_in.id_face_match_score,
-    )
-    safe_live_b64, verification_provider = await _verify_enrollment_images_facepp(
-        id_image_base64=user_in.id_image_base64,
-        live_image_base64=user_in.live_image_base64,
-    )
+    if not settings.DISABLE_BIOMETRIC_VERIFICATION:
+        if (
+            user_in.face_descriptor is None
+            or user_in.liveness_passed is None
+            or user_in.id_type is None
+            or user_in.id_face_match_score is None
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Valid ID and live face verification fields are required.",
+            )
+        validated_descriptor = _validate_enrollment_biometrics(
+            liveness_passed=user_in.liveness_passed,
+            face_descriptor=user_in.face_descriptor,
+            id_face_match_score=user_in.id_face_match_score,
+        )
+        safe_live_b64, verification_provider = await _verify_enrollment_images_facepp(
+            id_image_base64=user_in.id_image_base64,
+            live_image_base64=user_in.live_image_base64,
+        )
+    else:
+        validated_descriptor = None
+        safe_live_b64 = None
+        verification_provider = None
 
     # Check if user already exists
     existing_user = (
@@ -529,13 +572,14 @@ async def register(
             detail="An account with this email address already exists.",
         )
 
-    await _enforce_no_duplicate_identity(
-        db,
-        request=request,
-        email=None,
-        id_number=user_in.id_number,
-        face_descriptor=validated_descriptor,
-    )
+    if not settings.DISABLE_BIOMETRIC_VERIFICATION and validated_descriptor is not None:
+        await _enforce_no_duplicate_identity(
+            db,
+            request=request,
+            email=None,
+            id_number=user_in.id_number,
+            face_descriptor=validated_descriptor,
+        )
 
     # Create new user (starts as registered "user" until a plan payment promotes them to "member")
     clean_phone = user_in.phone.strip() if user_in.phone else None
@@ -550,21 +594,22 @@ async def register(
     db.add(new_user)
     await db.flush()
 
-    try:
-        biometric_row = build_biometric_record(
-            user_id=new_user.id,
-            descriptor=validated_descriptor,
-            id_type=user_in.id_type,
-            id_number=user_in.id_number,
-            id_ocr_name=user_in.id_ocr_name,
-            id_face_match_score=user_in.id_face_match_score,
-            reference_selfie_b64=safe_live_b64,
-            verification_provider=verification_provider,
-        )
-    except ValueError as exc:
-        await db.rollback()
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
-    db.add(biometric_row)
+    if not settings.DISABLE_BIOMETRIC_VERIFICATION and validated_descriptor is not None:
+        try:
+            biometric_row = build_biometric_record(
+                user_id=new_user.id,
+                descriptor=validated_descriptor,
+                id_type=user_in.id_type or "",
+                id_number=user_in.id_number,
+                id_ocr_name=user_in.id_ocr_name,
+                id_face_match_score=float(user_in.id_face_match_score or 0.0),
+                reference_selfie_b64=safe_live_b64,
+                verification_provider=verification_provider or "faceapi_local",
+            )
+        except ValueError as exc:
+            await db.rollback()
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+        db.add(biometric_row)
 
     # If user selected a training plan in registration Step 2, stage an INACTIVE placeholder + PENDING plan
     plan = None
@@ -626,6 +671,7 @@ async def register(
 async def login(
     credentials: UserLogin,
     request: Request,
+    response: Response,
     db: AsyncSession = Depends(get_db),
 ):
     """Step 1 authentication: verify email/password and return a single-use face 2FA challenge."""
@@ -668,6 +714,20 @@ async def login(
             detail="Account is deactivated. Please contact gym administration.",
         )
 
+    if settings.DISABLE_BIOMETRIC_VERIFICATION:
+        await record_audit_log(
+            db,
+            action="AUTH_LOGIN_SUCCESS",
+            outcome="SUCCESS",
+            actor=user,
+            target_type="user",
+            target_id=user.id,
+            request=request,
+            details="Direct login (biometric verification temporarily disabled in development).",
+        )
+        await db.commit()
+        return await _issue_direct_login_challenge_response(user, response, db)
+
     await record_audit_log(
         db,
         action="AUTH_LOGIN_STEP1_CHALLENGE",
@@ -686,6 +746,7 @@ async def login(
 async def google_auth(
     payload: GoogleLoginRequest,
     request: Request,
+    response: Response,
     db: AsyncSession = Depends(get_db),
 ):
 
@@ -775,6 +836,23 @@ async def google_auth(
             detail="Account is deactivated. Please contact gym administration.",
         )
 
+    if settings.DISABLE_BIOMETRIC_VERIFICATION:
+        await record_audit_log(
+            db,
+            action="AUTH_GOOGLE_LOGIN_SUCCESS",
+            outcome="SUCCESS",
+            actor=user,
+            target_type="user",
+            target_id=user.id,
+            request=request,
+            details="Direct Google login (biometric verification temporarily disabled in development).",
+        )
+        await db.commit()
+        await db.refresh(user)
+        if is_new_user:
+            await broadcast_admin_user_registration(user)
+        return await _issue_direct_login_challenge_response(user, response, db)
+
     await record_audit_log(
         db,
         action="AUTH_GOOGLE_STEP1_CHALLENGE",
@@ -803,6 +881,7 @@ async def get_biometric_providers():
         face_provider="facepp" if face_ready else "faceapi_local",
         ocr_api_configured=ocr_ready,
         face_api_configured=face_ready,
+        biometric_verification_enabled=not settings.DISABLE_BIOMETRIC_VERIFICATION,
     )
 
 
@@ -1189,6 +1268,178 @@ async def logout(
         secure=settings.ENVIRONMENT == "production",
     )
     return {"message": "Successfully logged out."}
+
+
+def _hash_reset_token(raw_token: str) -> str:
+    return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+
+
+def _resolve_reset_base_url(request: Request) -> str:
+    if settings.ENVIRONMENT != "production":
+        origin = request.headers.get("origin")
+        if origin and is_allowed_origin(origin):
+            return origin.strip().rstrip("/")
+    return settings.FRONTEND_URL
+
+
+@router.post(
+    "/forgot-password",
+    response_model=ForgotPasswordResponse,
+    dependencies=[Depends(rate_limit_auth)],
+)
+async def forgot_password(
+    payload: ForgotPasswordRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+):
+    """Issue a time-limited, single-use password reset link without leaking account existence."""
+    generic_msg = "If an account with that email exists, a password reset link has been sent."
+    normalized_email = payload.email.lower().strip()
+
+    user = (
+        await db.execute(select(User).where(func.lower(User.email) == normalized_email))
+    ).scalar_one_or_none()
+    if not user or not user.is_active:
+        return ForgotPasswordResponse(message=generic_msg, dev_reset_url=None)
+
+    now = datetime.now(timezone.utc)
+    # Invalidate previously issued unused tokens so only the latest link remains active.
+    await db.execute(
+        update(PasswordResetToken)
+        .where(PasswordResetToken.user_id == user.id, PasswordResetToken.used_at.is_(None))
+        .values(used_at=now)
+    )
+
+    raw_token = secrets.token_urlsafe(32)
+    expires_at = now + timedelta(minutes=settings.PASSWORD_RESET_TOKEN_EXPIRE_MINUTES)
+    db.add(
+        PasswordResetToken(
+            user_id=user.id,
+            token_hash=_hash_reset_token(raw_token),
+            expires_at=expires_at,
+        )
+    )
+    await record_audit_log(
+        db,
+        action="PASSWORD_RESET_REQUESTED",
+        outcome="SUCCESS",
+        actor=user,
+        target_type="user",
+        target_id=user.id,
+        request=request,
+    )
+    await db.commit()
+
+    reset_url = f"{_resolve_reset_base_url(request)}/reset-password?token={raw_token}"
+    delivered = await send_password_reset_email(
+        to_email=user.email,
+        full_name=user.full_name,
+        reset_url=reset_url,
+        expires_minutes=settings.PASSWORD_RESET_TOKEN_EXPIRE_MINUTES,
+    )
+    dev_url = reset_url if (settings.ENVIRONMENT != "production" and not delivered) else None
+    return ForgotPasswordResponse(message=generic_msg, dev_reset_url=dev_url)
+
+
+@router.post(
+    "/reset-password",
+    response_model=ResetPasswordResponse,
+    dependencies=[Depends(rate_limit_auth)],
+)
+async def reset_password(
+    payload: ResetPasswordRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+):
+    """Consume a valid single-use reset token, update the password hash, and revoke prior sessions."""
+    invalid_detail = "This password reset link is invalid or has expired. Please request a new one."
+    now = datetime.now(timezone.utc)
+    token_hash = _hash_reset_token(payload.token.strip())
+
+    record = (
+        await db.execute(
+            select(PasswordResetToken).where(PasswordResetToken.token_hash == token_hash)
+        )
+    ).scalar_one_or_none()
+
+    user: User | None = None
+    if record is not None:
+        user = (
+            await db.execute(select(User).where(User.id == record.user_id))
+        ).scalar_one_or_none()
+
+    is_valid = (
+        record is not None
+        and record.used_at is None
+        and _as_utc(record.expires_at) is not None
+        and _as_utc(record.expires_at) > now
+        and user is not None
+        and user.is_active
+    )
+    if not is_valid or record is None or user is None:
+        await record_audit_log(
+            db,
+            action="PASSWORD_RESET_FAILED",
+            outcome="FAILURE",
+            actor=user,
+            target_type="user",
+            target_id=user.id if user else None,
+            request=request,
+            details="Invalid, expired, or already-used password reset token.",
+        )
+        await db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=invalid_detail,
+        )
+
+    claim_result = await db.execute(
+        update(PasswordResetToken)
+        .where(
+            PasswordResetToken.id == record.id,
+            PasswordResetToken.used_at.is_(None),
+        )
+        .values(used_at=now)
+    )
+    if claim_result.rowcount != 1:
+        await record_audit_log(
+            db,
+            action="PASSWORD_RESET_FAILED",
+            outcome="FAILURE",
+            actor=user,
+            target_type="user",
+            target_id=user.id,
+            request=request,
+            details="Concurrent or already-used password reset token.",
+        )
+        await db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=invalid_detail,
+        )
+
+    user.hashed_password = hash_password(payload.new_password)
+    await db.execute(
+        update(PasswordResetToken)
+        .where(PasswordResetToken.user_id == user.id, PasswordResetToken.used_at.is_(None))
+        .values(used_at=now)
+    )
+    await persist_user_session_revocation(db, user.id)
+
+    await record_audit_log(
+        db,
+        action="PASSWORD_RESET_COMPLETED",
+        outcome="SUCCESS",
+        actor=user,
+        target_type="user",
+        target_id=user.id,
+        request=request,
+    )
+    await db.commit()
+
+    return ResetPasswordResponse(
+        message="Your password has been reset. You can now sign in with your new password."
+    )
 
 
 @router.get("/me", response_model=UserResponse)

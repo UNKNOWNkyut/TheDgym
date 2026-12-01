@@ -39,7 +39,9 @@ from app.models.class_session import (
 from app.models.pt_session import (
     PTSession,
     PTSessionStatus,
+    PTPaymentStatus,
 )
+from app.models.pt_payment import PTPayment
 from app.models.expense_category import ExpenseCategory
 from app.models.expense import Expense
 from app.models.raw_transaction import RawTransaction
@@ -50,6 +52,7 @@ from app.models.notification import Notification
 from app.models.audit_log import AuditLog
 from app.models.member_progress import MemberTrainingPlan, ClientProgressEntry
 from app.models.revoked_token import RateLimitHit, RevokedToken
+from app.models.password_reset_token import PasswordResetToken
 
 __all__ = [
     "User",
@@ -79,6 +82,8 @@ __all__ = [
     "ClassStatus",
     "PTSession",
     "PTSessionStatus",
+    "PTPaymentStatus",
+    "PTPayment",
     "ExpenseCategory",
     "Expense",
     "RawTransaction",
@@ -91,4 +96,5 @@ __all__ = [
     "ClientProgressEntry",
     "RevokedToken",
     "RateLimitHit",
+    "PasswordResetToken",
 ]

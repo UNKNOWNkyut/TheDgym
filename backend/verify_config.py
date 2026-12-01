@@ -79,6 +79,11 @@ def run_all() -> None:
             "BIOMETRIC_HMAC_SECRET",
             "prod short BIOMETRIC_HMAC_SECRET",
         ),
+        (
+            {**_VALID_PROD_ENV, "DISABLE_BIOMETRIC_VERIFICATION": "true"},
+            "DISABLE_BIOMETRIC_VERIFICATION",
+            "prod biometric bypass forbidden",
+        ),
     ]
     for env, expected, label in invalid_cases:
         _assert_fails(env, expected, label)

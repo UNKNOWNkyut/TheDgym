@@ -1,20 +1,31 @@
-from datetime import datetime, timezone
+from bisect import bisect_right
+from datetime import date, datetime, timezone
+from decimal import Decimal
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from sqlalchemy import select, desc, func
+from sqlalchemy import select, desc, func, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.constants.pt_packages import get_pt_package
 from app.core.deps import get_current_user, require_roles
+from app.core.security import as_utc as _as_utc
 from app.database import get_db
 from app.models.user import User, UserRole
 from app.models.member import Member, MemberStatus
 from app.models.member_membership import MemberMembership, MembershipStatus
 from app.models.notification import Notification
+from app.models.pt_payment import PTPayment
 from app.models.pt_session import PTSession, PTSessionStatus
 from app.services.access_service import live_feed_manager
 from app.services.audit import record_audit_log
 from app.services.membership_activation import expire_elapsed_memberships
+from app.services.overview_kpis import (
+    MANILA_TZ,
+    build_date_buckets,
+    get_manila_now,
+    resolve_date_range,
+)
 from app.services.visit_sweeper import to_ph_time
 from app.schemas.training_and_visits import (
     PTSessionCreate,
@@ -23,6 +34,10 @@ from app.schemas.training_and_visits import (
     PTSessionReject,
     PTSessionUpdate,
     PTSessionResponse,
+    TrainerIncomeResponse,
+    TrainerIncomeTrendPoint,
+    TrainerPTPaymentItem,
+    TrainerPackageIncomeItem,
     TrainerPublicResponse,
 )
 
@@ -49,6 +64,13 @@ def _format_pt_session(s: PTSession) -> dict:
         "member_id": s.member_id,
         "member_code": member_code,
         "member_name": member_name,
+        "package_id": s.package_id,
+        "package_name": s.package_name,
+        "price_php": s.price_php,
+        "payment_status": s.payment_status or "unpaid",
+        "payment_reference": s.payment_reference,
+        "xendit_invoice_id": s.xendit_invoice_id,
+        "xendit_invoice_url": s.xendit_invoice_url,
         "scheduled_at": s.scheduled_at,
         "duration_minutes": s.duration_minutes,
         "status": s.status,
@@ -204,11 +226,24 @@ async def book_pt_session(
     # Require an active paid membership before allowing coach booking
     member = await _require_active_member_for_pt(current_user, db)
 
+    pkg = None
+    if payload.package_id:
+        pkg = get_pt_package(payload.package_id)
+        if not pkg:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Selected personal training package does not exist.",
+            )
+
     pt = PTSession(
         trainer_id=payload.trainer_id,
         member_id=member.id,
+        package_id=pkg.id if pkg else None,
+        package_name=pkg.name if pkg else None,
+        price_php=pkg.price_php if pkg else None,
+        payment_status="unpaid",
         scheduled_at=payload.scheduled_at,
-        duration_minutes=payload.duration_minutes,
+        duration_minutes=pkg.duration_minutes if (pkg and "duration_minutes" not in payload.model_fields_set) else payload.duration_minutes,
         status=PTSessionStatus.PENDING,
         notes=payload.notes,
     )
@@ -420,7 +455,17 @@ async def create_pt_session(
     if not member:
         raise HTTPException(status_code=404, detail="Member not found.")
 
-    pt = PTSession(**payload.model_dump())
+    create_data = payload.model_dump()
+    raw_pkg_id = create_data.pop("package_id", None)
+    if raw_pkg_id:
+        pkg = get_pt_package(raw_pkg_id)
+        if not pkg:
+            raise HTTPException(status_code=404, detail="Selected personal training package does not exist.")
+        create_data["package_id"] = pkg.id
+        create_data["package_name"] = pkg.name
+        create_data["price_php"] = pkg.price_php
+
+    pt = PTSession(**create_data)
     db.add(pt)
     await db.flush()
     await record_audit_log(
@@ -482,6 +527,175 @@ async def list_pt_sessions(
     result = await db.execute(stmt)
     sessions = result.scalars().all()
     return [_format_pt_session(s) for s in sessions]
+
+
+@router.get("/trainer-income", response_model=TrainerIncomeResponse)
+async def get_trainer_pt_income(
+    trainer_id: Optional[int] = Query(None, ge=1),
+    start_date: Optional[date] = Query(None),
+    end_date: Optional[date] = Query(None),
+    year: Optional[int] = Query(None, ge=2000, le=2100),
+    month: Optional[int] = Query(None, ge=1, le=12),
+    all_time: bool = Query(False),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_roles([UserRole.ADMIN, UserRole.STAFF, UserRole.TRAINER])),
+):
+    """
+    Calculate confirmed/paid Personal Training (PT) earnings for a trainer (or all trainers
+    when queried by Admin/Staff), synchronized with the active date/month filter.
+    """
+    if current_user.role == UserRole.TRAINER:
+        if trainer_id is not None and trainer_id != current_user.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You can only view your own PT income.",
+            )
+        effective_trainer_id: Optional[int] = current_user.id
+    else:
+        effective_trainer_id = trainer_id
+
+    has_explicit_bounds = any(v is not None for v in (start_date, end_date, year, month))
+    if all_time and not has_explicit_bounds:
+        s_date: Optional[date] = None
+        e_date: Optional[date] = None
+        start_dt: Optional[datetime] = None
+        end_dt: Optional[datetime] = None
+        period_label = "All Time"
+    else:
+        try:
+            resolved = resolve_date_range(
+                start_date=start_date,
+                end_date=end_date,
+                year=year,
+                month=month,
+                default_current_month=True,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+        assert resolved is not None
+        s_date, e_date, start_dt, end_dt, period_label = resolved
+
+    all_time_stmt = select(func.coalesce(func.sum(PTPayment.paid_amount), 0))
+    if effective_trainer_id is not None:
+        all_time_stmt = all_time_stmt.where(PTPayment.trainer_id == effective_trainer_id)
+    all_time_income = Decimal(await db.scalar(all_time_stmt) or 0).quantize(Decimal("0.01"))
+
+    pay_stmt = (
+        select(PTPayment)
+        .options(selectinload(PTPayment.member), selectinload(PTPayment.trainer))
+        .order_by(PTPayment.paid_at.desc(), PTPayment.id.desc())
+    )
+    if effective_trainer_id is not None:
+        pay_stmt = pay_stmt.where(PTPayment.trainer_id == effective_trainer_id)
+    if start_dt is not None and end_dt is not None:
+        pay_stmt = pay_stmt.where(PTPayment.paid_at >= start_dt, PTPayment.paid_at < end_dt)
+
+    pay_rows = (await db.execute(pay_stmt)).scalars().all()
+    total_income = sum((Decimal(r.paid_amount or 0) for r in pay_rows), Decimal("0.00")).quantize(
+        Decimal("0.01")
+    )
+
+    pending_stmt = select(func.count(PTSession.id)).where(
+        PTSession.status.not_in([PTSessionStatus.CANCELLED, PTSessionStatus.REJECTED]),
+        PTSession.payment_status != "paid",
+    )
+    if effective_trainer_id is not None:
+        pending_stmt = pending_stmt.where(PTSession.trainer_id == effective_trainer_id)
+    pending_unpaid_count = int((await db.scalar(pending_stmt)) or 0)
+
+    pkg_map: dict[str, dict] = {}
+    for row in pay_rows:
+        entry = pkg_map.setdefault(
+            row.package_id,
+            {
+                "package_id": row.package_id,
+                "package_name": row.package_name_snapshot,
+                "bookings_count": 0,
+                "revenue": Decimal("0.00"),
+            },
+        )
+        entry["bookings_count"] += 1
+        entry["revenue"] += Decimal(row.paid_amount or 0)
+
+    package_breakdown = [
+        TrainerPackageIncomeItem(
+            package_id=v["package_id"],
+            package_name=v["package_name"],
+            bookings_count=v["bookings_count"],
+            revenue=v["revenue"].quantize(Decimal("0.01")),
+        )
+        for v in sorted(pkg_map.values(), key=lambda item: item["revenue"], reverse=True)
+    ]
+
+    manila_today = get_manila_now().date()
+    if s_date is not None and e_date is not None:
+        trend_start, trend_end = s_date, e_date
+    elif pay_rows:
+        paid_dates = [
+            (_as_utc(r.paid_at) or datetime.now(timezone.utc)).astimezone(MANILA_TZ).date()
+            for r in pay_rows
+        ]
+        earliest = min(paid_dates)
+        month_start = date(manila_today.year, manila_today.month, 1)
+        trend_start = min(earliest, month_start)
+        trend_end = max(max(paid_dates), manila_today)
+    else:
+        trend_start = date(manila_today.year, manila_today.month, 1)
+        trend_end = manila_today
+
+    buckets = build_date_buckets(trend_start, trend_end)
+    bucket_starts = [b[0] for b in buckets]
+    bucket_income = [Decimal("0.00") for _ in buckets]
+    bucket_counts = [0 for _ in buckets]
+
+    for row in pay_rows:
+        p_utc = _as_utc(row.paid_at)
+        if p_utc is None:
+            continue
+        local_date = max(trend_start, min(trend_end, p_utc.astimezone(MANILA_TZ).date()))
+        idx = max(0, bisect_right(bucket_starts, local_date) - 1)
+        bucket_income[idx] += Decimal(row.paid_amount or 0)
+        bucket_counts[idx] += 1
+
+    trend = [
+        TrainerIncomeTrendPoint(
+            label=lbl,
+            start_date=b_s,
+            end_date=b_e,
+            income=bucket_income[i].quantize(Decimal("0.01")),
+            count=bucket_counts[i],
+        )
+        for i, (b_s, b_e, lbl) in enumerate(buckets)
+    ]
+
+    recent_payments = [
+        TrainerPTPaymentItem(
+            id=r.id,
+            pt_session_id=r.pt_session_id,
+            member_name=r.member.full_name if r.member else r.payer_name_snapshot,
+            member_code=r.member.member_code if r.member else r.member_code_snapshot,
+            package_name=r.package_name_snapshot,
+            paid_amount=Decimal(r.paid_amount or 0).quantize(Decimal("0.01")),
+            payment_method=r.payment_method,
+            payment_reference=r.payment_reference,
+            paid_at=r.paid_at,
+        )
+        for r in pay_rows[:15]
+    ]
+
+    return TrainerIncomeResponse(
+        trainer_id=effective_trainer_id,
+        period_label=period_label,
+        start_date=s_date,
+        end_date=e_date,
+        total_income=total_income,
+        all_time_income=all_time_income,
+        paid_bookings_count=len(pay_rows),
+        pending_unpaid_count=pending_unpaid_count,
+        package_breakdown=package_breakdown,
+        trend=trend,
+        recent_payments=recent_payments,
+    )
 
 
 @router.get("/{session_id}", response_model=PTSessionResponse)
@@ -555,6 +769,7 @@ async def delete_pt_session(
     session = await db.get(PTSession, session_id)
     if not session:
         raise HTTPException(status_code=404, detail="PT session not found.")
+    await db.execute(update(PTPayment).where(PTPayment.pt_session_id == session_id).values(pt_session_id=None))
     await db.delete(session)
     await record_audit_log(
         db,

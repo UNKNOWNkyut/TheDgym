@@ -1,4 +1,5 @@
-from datetime import datetime, timezone
+import logging
+from datetime import date, datetime, timezone
 from typing import List, Optional, Union
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import select, desc
@@ -14,7 +15,9 @@ from app.models.member import Member, MemberStatus
 from app.models.member_membership import MemberMembership, MembershipStatus
 from app.models.visit import Visit
 from app.schemas.training_and_visits import VisitCreate, VisitCheckOut, VisitResponse
+from app.services.access_service import live_feed_manager
 from app.services.audit import record_audit_log
+from app.services.overview_kpis import resolve_date_range
 from app.services.pagination import (
     PaginatedPage,
     make_cache_key,
@@ -23,6 +26,7 @@ from app.services.pagination import (
 )
 from app.services.visit_sweeper import notify_admins_on_checkin, sweep_overdue_open_visits, to_ph_time
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/visits", tags=["Visits"])
 
 
@@ -173,6 +177,13 @@ async def check_in_member(
     )
     await db.commit()
     read_page_cache.invalidate_prefix("visits:")
+    try:
+        await live_feed_manager.broadcast_event(
+            "visit_updated",
+            {"visit_id": visit.id, "member_id": visit.member_id, "action": "check_in"},
+        )
+    except Exception as exc:
+        logger.warning("Non-fatal WS broadcast error on check-in: %s", exc)
     await db.refresh(visit, attribute_names=["id", "checked_in_at", "checked_out_at", "created_at"])
 
     return _format_visit(visit, member_override=member)
@@ -206,14 +217,38 @@ async def check_out_member(
     )
     await db.commit()
     read_page_cache.invalidate_prefix("visits:")
+    try:
+        await live_feed_manager.broadcast_event(
+            "visit_updated",
+            {"visit_id": visit.id, "member_id": visit.member_id, "action": "check_out"},
+        )
+    except Exception as exc:
+        logger.warning("Non-fatal WS broadcast error on check-out: %s", exc)
     await db.refresh(visit, attribute_names=["checked_out_at"])
 
     return _format_visit(visit)
 
 
+def _parse_optional_iso_date(raw: Optional[str], field_name: str) -> Optional[date]:
+    if not raw or not raw.strip():
+        return None
+    text = raw.strip()
+    try:
+        if "T" in text:
+            return datetime.fromisoformat(text).date()
+        return date.fromisoformat(text[:10])
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid {field_name} date format. Expected YYYY-MM-DD.",
+        ) from exc
+
+
 @router.get("", response_model=Union[PaginatedPage[VisitResponse], List[VisitResponse]])
 async def list_visits(
     member_id: Optional[int] = Query(None),
+    start_date: Optional[date] = Query(None),
+    end_date: Optional[date] = Query(None),
     date_from: Optional[str] = Query(None, description="ISO date string e.g. 2024-01-01"),
     date_to: Optional[str] = Query(None, description="ISO date string e.g. 2024-12-31"),
     skip: int = Query(0, ge=0),
@@ -225,11 +260,18 @@ async def list_visits(
     """List gym visits with deterministic `(checked_in_at, id)` sorting and `limit + 1` pagination."""
     await sweep_overdue_open_visits(db)
 
+    eff_start = start_date or _parse_optional_iso_date(date_from, "date_from")
+    eff_end = end_date or _parse_optional_iso_date(date_to, "date_to")
+    try:
+        resolved = resolve_date_range(eff_start, eff_end)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
     cache_key = make_cache_key(
         "visits",
         member_id=member_id,
-        date_from=date_from,
-        date_to=date_to,
+        start_date=resolved[0].isoformat() if resolved else None,
+        end_date=resolved[1].isoformat() if resolved else None,
         skip=skip,
         limit=limit,
         paginated=paginated,
@@ -249,19 +291,9 @@ async def list_visits(
     if member_id is not None:
         stmt = stmt.where(Visit.member_id == member_id)
 
-    if date_from:
-        try:
-            dt_from = datetime.fromisoformat(date_from).replace(tzinfo=timezone.utc)
-            stmt = stmt.where(Visit.checked_in_at >= dt_from)
-        except ValueError:
-            pass
-
-    if date_to:
-        try:
-            dt_to = datetime.fromisoformat(date_to).replace(tzinfo=timezone.utc)
-            stmt = stmt.where(Visit.checked_in_at <= dt_to)
-        except ValueError:
-            pass
+    if resolved is not None:
+        _, _, start_dt, end_dt, _ = resolved
+        stmt = stmt.where(Visit.checked_in_at >= start_dt, Visit.checked_in_at < end_dt)
 
     result = await db.execute(stmt)
     visits = result.scalars().all()

@@ -13,6 +13,7 @@ from app.routers.notifications import router as notifications_router
 from app.routers.access_control import router as access_control_router
 from app.routers.payments import router as payments_router
 from app.routers.progress import router as progress_router
+from app.routers.reports import router as reports_router
 
 __all__ = [
     "auth_router",
@@ -32,4 +33,5 @@ __all__ = [
     "access_control_router",
     "payments_router",
     "progress_router",
+    "reports_router",
 ]

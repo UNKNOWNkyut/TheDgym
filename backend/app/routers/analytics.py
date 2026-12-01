@@ -1,8 +1,11 @@
 import asyncio
-from datetime import datetime, timedelta, timezone
+import logging
+from bisect import bisect_right
+from calendar import monthrange
+from datetime import date, datetime, timedelta, timezone
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, Query, HTTPException, Request
+from fastapi import APIRouter, Depends, Query, HTTPException, Request, status
 from sqlalchemy import select, func, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -20,19 +23,23 @@ from app.models.processed_customer import ProcessedCustomer
 from app.models.prediction import Prediction
 from app.schemas.analytics import (
     AnalyticsOverviewResponse,
+    DailyVisitStat,
     HourlyCheckinStat,
     ClassPopularityStat,
     ChurnOverviewResponse,
     AtRiskMemberItem,
     MemberChurnDetailResponse,
 )
+from app.services.access_service import live_feed_manager
 from app.services.audit import record_audit_log
 from app.services.churn_ml import train_baseline_model
 from app.services.churn_pipeline import (
     refresh_all_predictions,
     refresh_member_churn_prediction,
 )
+from app.services.overview_kpis import build_date_buckets, period_bounds, resolve_date_range
 
+logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Analytics & Churn"])
 
 _MANILA_TZ = timezone(timedelta(hours=8))
@@ -58,45 +65,107 @@ def _resolve_active_plan_name(memberships: Optional[List[MemberMembership]]) -> 
     summary="Get high-level gym attendance trends and operational metrics",
 )
 async def get_analytics_overview(
+    start_date: Optional[date] = Query(None),
+    end_date: Optional[date] = Query(None),
+    year: Optional[int] = Query(None, ge=2000, le=2100),
+    month: Optional[int] = Query(None, ge=1, le=12),
+    all_time: bool = Query(False),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_roles([UserRole.ADMIN, UserRole.STAFF, UserRole.TRAINER])),
 ):
-    now_manila = datetime.now(_MANILA_TZ)
-    first_of_this_month_manila = datetime(now_manila.year, now_manila.month, 1, tzinfo=_MANILA_TZ)
-    first_of_last_month_manila = (first_of_this_month_manila - timedelta(days=1)).replace(day=1)
-    first_of_this_month = first_of_this_month_manila.astimezone(timezone.utc)
-    first_of_last_month = first_of_last_month_manila.astimezone(timezone.utc)
-
-    # 1. Total visits this month
-    stmt_this_month = select(func.count(Visit.id)).where(Visit.checked_in_at >= first_of_this_month)
-    visits_this_month = (await db.execute(stmt_this_month)).scalar() or 0
-
-    # 2. Total visits last month
-    stmt_last_month = select(func.count(Visit.id)).where(
-        Visit.checked_in_at >= first_of_last_month,
-        Visit.checked_in_at < first_of_this_month,
-    )
-    visits_last_month = (await db.execute(stmt_last_month)).scalar() or 0
-
-    if visits_last_month > 0:
-        attendance_growth = round(((visits_this_month - visits_last_month) / visits_last_month) * 100, 1)
+    has_explicit_bounds = any(v is not None for v in (start_date, end_date, year, month))
+    if all_time and not has_explicit_bounds:
+        manila_today = datetime.now(_MANILA_TZ).date()
+        visit_bounds = (
+            await db.execute(select(func.min(Visit.checked_in_at), func.max(Visit.checked_in_at)))
+        ).one()
+        earliest_v, latest_v = visit_bounds
+        s_date = (
+            _as_utc(earliest_v).astimezone(_MANILA_TZ).date()
+            if earliest_v is not None
+            else date(manila_today.year, manila_today.month, 1)
+        )
+        latest_date = (
+            _as_utc(latest_v).astimezone(_MANILA_TZ).date() if latest_v is not None else manila_today
+        )
+        e_date = max(manila_today, latest_date)
+        resolved = resolve_date_range(start_date=s_date, end_date=e_date)
+        assert resolved is not None
+        s_date, e_date, period_start_utc, period_end_utc, _ = resolved
+        period_label = "All Time"
+        is_all_time_mode = True
     else:
+        is_all_time_mode = False
+        try:
+            resolved = resolve_date_range(
+                start_date=start_date,
+                end_date=end_date,
+                year=year,
+                month=month,
+                default_current_month=True,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+        assert resolved is not None
+        s_date, e_date, period_start_utc, period_end_utc, period_label = resolved
+
+    is_full_single_month = (
+        not is_all_time_mode
+        and s_date.year == e_date.year
+        and s_date.month == e_date.month
+        and s_date.day == 1
+        and e_date.day == monthrange(s_date.year, s_date.month)[1]
+    )
+    if is_full_single_month:
+        prev_year = s_date.year - 1 if s_date.month == 1 else s_date.year
+        prev_month = 12 if s_date.month == 1 else s_date.month - 1
+        _, _, prev_start_utc, prev_end_utc = period_bounds(prev_year, prev_month)
+    else:
+        prev_end_utc = period_start_utc
+        prev_start_utc = period_start_utc - (period_end_utc - period_start_utc)
+
+    # 1. Total visits in selected period
+    stmt_this_period = select(func.count(Visit.id)).where(
+        Visit.checked_in_at >= period_start_utc,
+        Visit.checked_in_at < period_end_utc,
+    )
+    visits_in_period = (await db.execute(stmt_this_period)).scalar() or 0
+
+    # 2. Total visits in preceding comparison window
+    if is_all_time_mode:
         attendance_growth = 0.0
+    else:
+        stmt_prev_period = select(func.count(Visit.id)).where(
+            Visit.checked_in_at >= prev_start_utc,
+            Visit.checked_in_at < prev_end_utc,
+        )
+        visits_prev_period = (await db.execute(stmt_prev_period)).scalar() or 0
+
+        if visits_prev_period > 0:
+            attendance_growth = round(
+                ((visits_in_period - visits_prev_period) / visits_prev_period) * 100, 1
+            )
+        else:
+            attendance_growth = 0.0
 
     # 3. Active members count
     stmt_active = select(func.count(Member.id)).where(Member.status == MemberStatus.ACTIVE)
     active_members_count = (await db.execute(stmt_active)).scalar() or 0
 
-    # 4. Average dwell minutes from real checked-out visits (ordered by most recent)
+    # 4. Average dwell minutes from checked-out visits in the period
     stmt_dwell = (
         select(Visit)
-        .where(Visit.checked_out_at.isnot(None))
+        .where(
+            Visit.checked_out_at.isnot(None),
+            Visit.checked_in_at >= period_start_utc,
+            Visit.checked_in_at < period_end_utc,
+        )
         .order_by(Visit.checked_in_at.desc())
-        .limit(300)
+        .limit(500)
     )
     checked_out_visits = (await db.execute(stmt_dwell)).scalars().all()
     if checked_out_visits:
-        # Filter out sub-3-minute checkout glitches (e.g. quick test clicks) to get true workout dwell
         dwell_durations = []
         for v in checked_out_visits:
             checked_in_utc = _as_utc(v.checked_in_at)
@@ -108,21 +177,30 @@ async def get_analytics_overview(
     else:
         avg_dwell = 0
 
-    # 5. Hourly check-in distribution (6 AM to 9 PM) - dynamic realtime query
-    all_visits_recent = (
+    # 5. Hourly check-in distribution (6 AM to 9 PM) + period attendance trend buckets
+    period_checkins = (
         await db.execute(
             select(Visit.checked_in_at)
-            .order_by(Visit.checked_in_at.desc())
-            .limit(1000)
+            .where(
+                Visit.checked_in_at >= period_start_utc,
+                Visit.checked_in_at < period_end_utc,
+            )
+            .order_by(Visit.checked_in_at.asc())
         )
     ).scalars().all()
 
     hour_counts = {h: 0 for h in range(6, 22)}
-    for v_time in all_visits_recent:
-        # Check-in datetimes are stored in UTC; convert to Philippine Standard Time (UTC+8)
-        local_h = _as_utc(v_time).astimezone(_MANILA_TZ).hour
-        if 6 <= local_h <= 21:
-            hour_counts[local_h] += 1
+    buckets = build_date_buckets(s_date, e_date)
+    bucket_starts = [b[0] for b in buckets]
+    bucket_counts = [0 for _ in buckets]
+
+    for v_time in period_checkins:
+        local_dt = _as_utc(v_time).astimezone(_MANILA_TZ)
+        if 6 <= local_dt.hour <= 21:
+            hour_counts[local_dt.hour] += 1
+        local_d = max(s_date, min(e_date, local_dt.date()))
+        idx = max(0, bisect_right(bucket_starts, local_d) - 1)
+        bucket_counts[idx] += 1
 
     # Format hourly list and compute dynamic peak hour
     hourly_distribution: List[HourlyCheckinStat] = []
@@ -143,6 +221,11 @@ async def get_analytics_overview(
         if peak_h is not None
         else "N/A"
     )
+
+    daily_visits = [
+        DailyVisitStat(date=b_start.isoformat(), label=lbl, count=bucket_counts[i])
+        for i, (b_start, _, lbl) in enumerate(buckets)
+    ]
 
     # 6. Popular classes
     stmt_classes = (
@@ -167,12 +250,16 @@ async def get_analytics_overview(
     ]
 
     return AnalyticsOverviewResponse(
-        total_visits_this_month=visits_this_month,
+        total_visits_this_month=visits_in_period,
         attendance_growth_pct=attendance_growth,
         active_members_count=active_members_count,
         average_dwell_minutes=avg_dwell,
         peak_hour=peak_hour_str,
+        period_start_date=s_date.isoformat(),
+        period_end_date=e_date.isoformat(),
+        period_label=period_label,
         hourly_distribution=hourly_distribution,
+        daily_visits=daily_visits,
         popular_classes=popular_classes,
     )
 
@@ -370,6 +457,13 @@ async def retrain_churn_pipeline(
         details=f"Retrained XGBoost churn model (accuracy={train_stats.get('accuracy')}, updated={count} members).",
     )
     await db.commit()
+    try:
+        await live_feed_manager.broadcast_event(
+            "churn_updated",
+            {"updated_count": count, "model_accuracy": train_stats.get("accuracy")},
+        )
+    except Exception as exc:
+        logger.warning("Non-fatal WS broadcast error after churn retrain: %s", exc)
     return {
         "status": "success",
         "message": f"XGBoost model retrained successfully and {count} member predictions updated.",

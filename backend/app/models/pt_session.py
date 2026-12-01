@@ -1,6 +1,6 @@
 import enum
 from datetime import datetime, timezone
-from sqlalchemy import Column, DateTime, Enum, ForeignKey, Integer, Text
+from sqlalchemy import Column, DateTime, Enum, ForeignKey, Integer, Numeric, String, Text
 from sqlalchemy.orm import relationship
 
 from app.database import Base
@@ -14,6 +14,13 @@ class PTSessionStatus(str, enum.Enum):
     COMPLETED = "completed"
     CANCELLED = "cancelled"
     NO_SHOW = "no_show"
+
+
+class PTPaymentStatus(str, enum.Enum):
+    UNPAID = "unpaid"
+    PENDING = "pending"
+    PAID = "paid"
+    FAILED = "failed"
 
 
 class PTSession(Base):
@@ -39,6 +46,15 @@ class PTSession(Base):
     coach_notes = Column(Text, nullable=True)
     # Reason if rejected
     rejection_reason = Column(Text, nullable=True)
+
+    # PT Package & Online Payment Tracking
+    package_id = Column(String(64), nullable=True)
+    package_name = Column(String(150), nullable=True)
+    price_php = Column(Numeric(10, 2), nullable=True)
+    payment_status = Column(String(20), default=PTPaymentStatus.UNPAID.value, nullable=False)
+    payment_reference = Column(String(100), nullable=True)
+    xendit_invoice_id = Column(String(128), nullable=True)
+    xendit_invoice_url = Column(Text, nullable=True)
 
     # Timestamps
     created_at = Column(

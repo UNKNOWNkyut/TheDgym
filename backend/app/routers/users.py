@@ -1,9 +1,9 @@
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 import logging
 from typing import List, Optional, Union
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from sqlalchemy import delete, desc, func, or_, select
+from sqlalchemy import delete, desc, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import require_roles
@@ -16,11 +16,13 @@ from app.models.member import Member, MemberStatus
 from app.models.member_membership import MemberMembership, MembershipStatus, PaymentMethod
 from app.models.membership_plan import MembershipPlan
 from app.models.notification import Notification
+from app.models.pt_payment import PTPayment
 from app.models.user import User, UserRole
 from app.models.user_biometric import UserBiometric
 from app.models.user_profile import UserProfile
 from app.schemas.auth import AuditLogResponse, UserCreateAdmin, UserResponse, UserUpdate
 from app.services.audit import record_audit_log
+from app.services.overview_kpis import resolve_date_range
 from app.services.membership_activation import (
     activate_member_and_notify_on_payment,
     broadcast_admin_member_notification,
@@ -49,9 +51,16 @@ async def _query_audit_logs_page(
     action: Optional[str] = None,
     outcome: Optional[str] = None,
     actor_role: Optional[str] = None,
+    start_date: Optional[date] = None,
+    end_date: Optional[date] = None,
     skip: int = 0,
     limit: int = 25,
 ) -> PaginatedPage[AuditLogResponse]:
+    try:
+        resolved = resolve_date_range(start_date, end_date)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
     norm_search = search.strip() if search and search.strip() else None
     norm_action = action.strip() if action and action.strip() else None
     norm_outcome = outcome.strip().upper() if outcome and outcome.strip() else None
@@ -63,6 +72,8 @@ async def _query_audit_logs_page(
         action=norm_action,
         outcome=norm_outcome,
         actor_role=norm_role,
+        start_date=resolved[0].isoformat() if resolved else None,
+        end_date=resolved[1].isoformat() if resolved else None,
         skip=skip,
         limit=limit,
     )
@@ -71,6 +82,9 @@ async def _query_audit_logs_page(
         return cached
 
     stmt = select(AuditLog)
+    if resolved is not None:
+        _, _, start_dt, end_dt, _ = resolved
+        stmt = stmt.where(AuditLog.created_at >= start_dt, AuditLog.created_at < end_dt)
     if norm_search:
         term = f"%{norm_search}%"
         stmt = stmt.where(
@@ -187,6 +201,8 @@ async def list_audit_logs(
     action: Optional[str] = Query(None, max_length=100),
     outcome: Optional[str] = Query(None, max_length=32),
     actor_role: Optional[str] = Query(None, max_length=32),
+    start_date: Optional[date] = Query(None),
+    end_date: Optional[date] = Query(None),
     skip: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=500),
     paginated: bool = Query(False),
@@ -200,6 +216,8 @@ async def list_audit_logs(
         action=action,
         outcome=outcome,
         actor_role=actor_role,
+        start_date=start_date,
+        end_date=end_date,
         skip=skip,
         limit=limit,
     )
@@ -212,6 +230,8 @@ async def list_audit_logs_paginated(
     action: Optional[str] = Query(None, max_length=100),
     outcome: Optional[str] = Query(None, max_length=32),
     actor_role: Optional[str] = Query(None, max_length=32),
+    start_date: Optional[date] = Query(None),
+    end_date: Optional[date] = Query(None),
     skip: int = Query(0, ge=0),
     limit: int = Query(25, ge=1, le=200),
     db: AsyncSession = Depends(get_db),
@@ -224,6 +244,8 @@ async def list_audit_logs_paginated(
         action=action,
         outcome=outcome,
         actor_role=actor_role,
+        start_date=start_date,
+        end_date=end_date,
         skip=skip,
         limit=limit,
     )
@@ -491,6 +513,7 @@ async def delete_user(
     if linked_member is not None:
         await detach_and_delete_member(db, linked_member)
 
+    await db.execute(update(PTPayment).where(PTPayment.trainer_id == user.id).values(trainer_id=None))
     await db.execute(delete(UserBiometric).where(UserBiometric.user_id == user.id))
     await db.execute(delete(UserProfile).where(UserProfile.user_id == user.id))
     await db.execute(delete(Notification).where(Notification.user_id == user.id))

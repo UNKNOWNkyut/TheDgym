@@ -114,6 +114,10 @@ class Settings:
             .strip()
             .rstrip("/")
         )
+        # Temporary development toggle to bypass Face ID & Valid ID verification (forbidden in production)
+        self.DISABLE_BIOMETRIC_VERIFICATION: bool = os.getenv(
+            "DISABLE_BIOMETRIC_VERIFICATION", ""
+        ).lower().strip() in ("1", "true", "yes", "on")
 
         # CORS (Check 27): fallback to RENDER_EXTERNAL_URL on Render or localhost in dev/testing
         render_external_url = os.getenv("RENDER_EXTERNAL_URL", "").strip().rstrip("/")
@@ -135,6 +139,32 @@ class Settings:
             self.CORS_ORIGINS = list(_DEV_CORS_ORIGINS)
         else:
             self.CORS_ORIGINS = []
+
+        # Password Reset & Optional SMTP Delivery
+        default_frontend = (
+            self.CORS_ORIGINS[0].rstrip("/")
+            if self.CORS_ORIGINS
+            else "http://127.0.0.1:5173"
+        )
+        self.FRONTEND_URL: str = (
+            os.getenv("FRONTEND_URL", "").strip().rstrip("/") or default_frontend
+        )
+        self.PASSWORD_RESET_TOKEN_EXPIRE_MINUTES: int = max(
+            5, int(os.getenv("PASSWORD_RESET_TOKEN_EXPIRE_MINUTES", "30"))
+        )
+        self.SMTP_HOST: str = os.getenv("SMTP_HOST", "").strip()
+        self.SMTP_PORT: int = int(os.getenv("SMTP_PORT", "587"))
+        self.SMTP_USERNAME: str = os.getenv("SMTP_USERNAME", "").strip()
+        self.SMTP_PASSWORD: str = os.getenv("SMTP_PASSWORD", "").strip()
+        self.SMTP_FROM_EMAIL: str = (
+            os.getenv("SMTP_FROM_EMAIL", "").strip()
+            or self.SMTP_USERNAME
+            or "noreply@thedgym.local"
+        )
+        self.SMTP_USE_TLS: bool = (
+            os.getenv("SMTP_USE_TLS", "true").lower().strip()
+            in ("1", "true", "yes", "on")
+        )
 
 
 def validate_settings(cfg: Settings) -> None:
@@ -186,6 +216,8 @@ def validate_settings(cfg: Settings) -> None:
             errors.append("XENDIT_WEBHOOK_VERIFICATION_TOKEN must be configured")
         if cfg.ACCESS_TOKEN_EXPIRE_MINUTES >= 1440:
             errors.append("ACCESS_TOKEN_EXPIRE_MINUTES must be under 1440 minutes (24 hours)")
+        if cfg.DISABLE_BIOMETRIC_VERIFICATION:
+            errors.append("DISABLE_BIOMETRIC_VERIFICATION must not be enabled in production")
         if errors:
             raise RuntimeError(
                 "[ANTIGRAV-01] Refusing to start in ENVIRONMENT='production': "
