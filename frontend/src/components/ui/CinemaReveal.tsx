@@ -84,18 +84,16 @@ export function CinemaHeading({
   return (
     <div
       ref={scopeRef}
-      className={`flex flex-col ${
-        rightSlot && !centered ? 'md:flex-row md:items-end justify-between gap-6' : centered ? 'items-center text-center' : ''
-      } ${className}`}
+      className={`flex flex-col ${rightSlot && !centered ? 'md:flex-row md:items-end justify-between gap-6' : centered ? 'items-center text-center' : ''
+        } ${className}`}
     >
       <div className={centered ? 'max-w-3xl space-y-3' : 'space-y-3 max-w-3xl'}>
         <div className="overflow-hidden py-2 -my-1">
           <h2
-            className={`cinema-mask-item ${
-              isLight
+            className={`cinema-mask-item ${isLight
                 ? 'font-display text-3xl sm:text-5xl font-bold uppercase tracking-tight text-zinc-900 leading-[1.06]'
                 : 'cinema-heading-h2'
-            }`}
+              }`}
           >
             {title}
           </h2>
@@ -103,9 +101,8 @@ export function CinemaHeading({
         {description && (
           <div className="overflow-hidden">
             <p
-              className={`cinema-mask-item text-xs sm:text-sm uppercase tracking-[0.14em] leading-relaxed max-w-xl ${
-                centered ? 'mx-auto' : ''
-              } ${isLight ? 'text-zinc-600' : 'text-neutral-300'}`}
+              className={`cinema-mask-item text-xs sm:text-sm uppercase tracking-[0.14em] leading-relaxed max-w-xl ${centered ? 'mx-auto' : ''
+                } ${isLight ? 'text-zinc-600' : 'text-neutral-300'}`}
             >
               {description}
             </p>
@@ -150,9 +147,8 @@ export function CinemaCurtainImage({
         src={src}
         alt={alt}
         loading={priority ? 'eager' : 'lazy'}
-        className={`w-full h-full object-cover transition-transform duration-700 ${
-          grayscale ? 'grayscale contrast-125 group-hover:grayscale-0 group-hover:scale-105' : ''
-        }`}
+        className={`w-full h-full object-cover transition-transform duration-700 ${grayscale ? 'grayscale contrast-125 group-hover:grayscale-0 group-hover:scale-105' : ''
+          }`}
       />
       {overlay}
       {showBrackets && <ViewfinderBrackets className="inset-3 sm:inset-5" />}
@@ -227,7 +223,7 @@ interface HeroPhotoReelProps {
  * and subtle dark edge curtains matching Did Global Cinema's hero reel.
  */
 const HERO_REEL_MASK_SVG =
-  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 320' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='0%25'%3E%3Cstop offset='0%25' stop-color='white' stop-opacity='0'/%3E%3Cstop offset='10%25' stop-color='white' stop-opacity='1'/%3E%3Cstop offset='90%25' stop-color='white' stop-opacity='1'/%3E%3Cstop offset='100%25' stop-color='white' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M0,0 Q500,46 1000,0 L1000,320 Q500,274 0,320 Z' fill='url(%23g)'/%3E%3C/svg%3E\")"
+  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 320' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='0%25'%3E%3Cstop offset='0%25' stop-color='white' stop-opacity='0'/%3E%3Cstop offset='10%25' stop-color='white' stop-opacity='1'/%3E%3Cstop offset='90%25' stop-color='white' stop-opacity='1'/%3E%3Cstop offset='100%25' stop-color='white' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M0,0 Q500,85 1000,0 L1000,320 Q500,235 0,320 Z' fill='url(%23g)'/%3E%3C/svg%3E\")"
 
 export function HeroPhotoReel({ photos, isLight = false, className = '' }: HeroPhotoReelProps) {
   const reelRef = useRef<HTMLDivElement>(null)
@@ -304,9 +300,8 @@ export function HeroPhotoReel({ photos, isLight = false, className = '' }: HeroP
       {photos.map((photo, idx) => (
         <div
           key={`${groupKey}-${photo.src}-${idx}`}
-          className={`shrink-0 w-52 sm:w-60 md:w-68 lg:w-72 h-52 sm:h-60 md:h-[264px] overflow-hidden border bg-surface shadow-2xl ${
-            isLight ? 'border-zinc-900/10' : 'border-white/10'
-          }`}
+          className={`shrink-0 w-52 sm:w-60 md:w-68 lg:w-72 h-52 sm:h-60 md:h-[264px] overflow-hidden border bg-surface shadow-2xl ${isLight ? 'border-zinc-900/10' : 'border-white/10'
+            }`}
         >
           <img
             src={photo.src}
@@ -324,9 +319,8 @@ export function HeroPhotoReel({ photos, isLight = false, className = '' }: HeroP
       ref={reelRef}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
-      className={`relative w-full py-1 ${
-        reducedMotion ? 'overflow-x-auto' : 'overflow-hidden'
-      } ${className}`}
+      className={`relative w-full py-1 ${reducedMotion ? 'overflow-x-auto' : 'overflow-hidden'
+        } ${className}`}
       style={{
         maskImage: HERO_REEL_MASK_SVG,
         WebkitMaskImage: HERO_REEL_MASK_SVG,

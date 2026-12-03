@@ -539,6 +539,12 @@ p {
   opacity: 1;
 }
 
+[data-dot-theme="light"] .glass-glow-card:not(.glass-glow-card--adaptive) {
+  background: rgba(24, 23, 27, 0.92);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 12px 32px rgba(9, 8, 10, 0.14);
+}
+
 [data-dot-theme="light"] .glass-glow-card--adaptive {
   background: rgba(255, 255, 255, 0.8);
   border-color: rgba(9, 8, 10, 0.12);

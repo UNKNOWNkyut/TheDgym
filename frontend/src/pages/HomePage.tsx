@@ -207,7 +207,7 @@ export function HomePage() {
   return (
     <>
       <SEO
-        description="High End Premium Weightlifting, Powerlifting, and Fitness Gym in Rosario, Batangas. Free weights, competition platforms, and 1-on-1 coaching."
+        description="High End Premium Weightlifting, Powerlifting, and Fitness Gym. Free weights, competition platforms, and 1-on-1 coaching."
         canonical="https://thedgym.com/"
         ogImage="/assets/images/dgym_bg.jpg"
       />
@@ -217,7 +217,7 @@ export function HomePage() {
         id="hero"
         ref={heroRef}
         className="relative min-h-[100svh] flex flex-col justify-center overflow-hidden pt-20 sm:pt-24 pb-12"
-        aria-label="The DGym — Strength & Performance Gym in Rosario, Batangas"
+        aria-label="The DGym — Strength & Performance Gym"
       >
         <ViewfinderBrackets
           className="inset-x-4 sm:inset-x-8 top-16 sm:top-20 bottom-12 sm:bottom-14"
@@ -265,7 +265,7 @@ export function HomePage() {
                 isLight ? 'text-zinc-700' : 'text-neutral-200'
               }`}
             >
-              We build strength, conditioning, and athletic consistency. Engineered for serious training in Rosario, Batangas.
+              We build strength, conditioning, and athletic consistency. Engineered for serious training.
             </p>
 
             <div className="flex flex-wrap items-center justify-center gap-4">
@@ -369,7 +369,7 @@ export function HomePage() {
       <section id="team" className="py-24 md:py-32 px-6 sm:px-8 max-w-[1360px] mx-auto space-y-14">
         <CinemaHeading
           title="Join Us"
-          description="Train alongside dedicated coaches in Rosario, Batangas built to push technique, accountability, and longevity."
+          description="Train alongside dedicated coaches built to push technique, accountability, and longevity."
           isLight={isLight}
           rightSlot={
             <Link to="/trainers" className="cinema-pill-btn">
@@ -383,7 +383,7 @@ export function HomePage() {
         <div className="border border-white/15 bg-surface">
           <CinemaCurtainImage
             src="/assets/images/img6.jpg"
-            alt="Coach-led strength and conditioning community at The DGym Rosario Batangas"
+            alt="Coach-led strength and conditioning community at The DGym"
             aspectClass="aspect-[16/9]"
             showBrackets
             overlay={
@@ -510,7 +510,7 @@ export function HomePage() {
       {/* 6. CONTACT INQUIRY — Minimalist Line Inputs & Pill Submit (Screenshot 6: DROP US A LINE!) */}
       <section id="contact" className="py-24 md:py-32 px-6 sm:px-8 max-w-[1360px] mx-auto">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
-          {/* Left Giant Display Title & Rosario Facility Details */}
+          {/* Left Giant Display Title & Facility Details */}
           <div className="lg:col-span-5 space-y-8">
             <CinemaHeading
               title="Drop Us A Line!"
@@ -519,11 +519,9 @@ export function HomePage() {
 
             <div className={`space-y-2 text-sm leading-relaxed ${mutedText}`}>
               <p className={`font-semibold ${isLight ? 'text-zinc-900' : 'text-white'}`}>
-                {GYM_INFO.streetAddress}
+                {GYM_INFO.operatingHoursSummary}
               </p>
-              <p>{GYM_INFO.landmark}</p>
-              <p>{GYM_INFO.operatingHoursSummary}</p>
-              <p className="pt-2">
+              <p className="pt-1">
                 <a href={GYM_INFO.phoneHref} className="text-red font-semibold hover:underline tabular-nums">
                   {GYM_INFO.phoneDisplay}
                 </a>
@@ -531,6 +529,11 @@ export function HomePage() {
                 <a href={GYM_INFO.emailHref} className="hover:underline break-all">
                   {GYM_INFO.email}
                 </a>
+              </p>
+              <p className="pt-2">
+                <Link to="/contact" className="text-red font-semibold hover:underline">
+                  Visit our Contact page for full address &amp; directions →
+                </Link>
               </p>
             </div>
           </div>

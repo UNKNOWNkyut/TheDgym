@@ -80,7 +80,7 @@ export function MembershipPage() {
     <>
       <SEO
         title="Membership Plans"
-        description="View The DGym membership plans in Rosario, Batangas. Day passes, monthly, and quarterly options. High End Premium Fitness Gym."
+        description="View The DGym membership plans. Day passes, monthly, and quarterly options. High End Premium Fitness Gym."
         canonical="https://thedgym.com/membership"
         ogImage="/assets/images/dgym_bg.jpg"
       />
@@ -92,7 +92,7 @@ export function MembershipPage() {
             Plans That Fit<br />Your Training
           </h1>
           <p className="hero-item text-lg text-zinc-600 dark:text-zinc-400 max-w-lg leading-relaxed">
-            Simple, transparent options for lifters and fitness enthusiasts in Rosario, Batangas.
+            Simple, transparent options for lifters and fitness enthusiasts.
           </p>
         </div>
       </div>
@@ -117,9 +117,15 @@ export function MembershipPage() {
                 {/* Badge */}
                 {plan.badge && (
                   <div className="absolute -top-3 left-6">
-                    <Badge variant={plan.highlight ? 'red' : 'default'}>
+                    <span
+                      className={`inline-flex items-center px-3 py-0.5 rounded-full text-xs font-semibold tracking-wide ${
+                        plan.highlight
+                          ? 'bg-red text-white shadow-sm'
+                          : 'bg-zinc-800 text-zinc-200 border border-white/15'
+                      }`}
+                    >
                       {plan.badge}
-                    </Badge>
+                    </span>
                   </div>
                 )}
 
@@ -131,9 +137,9 @@ export function MembershipPage() {
                     <span className="text-4xl font-bold text-white tracking-tight">
                       {plan.priceFormatted}
                     </span>
-                    <span className="text-sm text-neutral-400">{plan.period}</span>
+                    <span className="text-sm text-zinc-300">{plan.period}</span>
                   </div>
-                  <p className="text-sm text-white/50 leading-relaxed">
+                  <p className="text-sm text-zinc-300 leading-relaxed">
                     {plan.description}
                   </p>
                 </div>
@@ -141,7 +147,7 @@ export function MembershipPage() {
                 {/* Features */}
                 <ul className="space-y-3 mb-8 flex-1">
                   {plan.features.map((f) => (
-                    <li key={f} className="flex items-start gap-3 text-sm text-white/60">
+                    <li key={f} className="flex items-start gap-3 text-sm text-zinc-200">
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#22c55e" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 mt-0.5" aria-hidden="true">
                         <polyline points="20 6 9 17 4 12" />
                       </svg>
@@ -191,7 +197,7 @@ export function MembershipPage() {
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-3">
                       {plan.badge && (
-                        <Badge variant="default" size="sm">
+                        <Badge variant="default" size="sm" onDark>
                           {plan.badge}
                         </Badge>
                       )}
@@ -203,10 +209,10 @@ export function MembershipPage() {
                       <span className="text-2xl font-bold text-white">
                         {plan.priceFormatted}
                       </span>
-                      <span className="text-xs text-neutral-400">{plan.period}</span>
+                      <span className="text-xs text-zinc-300">{plan.period}</span>
                     </div>
                     {plan.requirement && (
-                      <p className="text-xs text-white/50 mb-4 leading-relaxed">
+                      <p className="text-xs text-zinc-300 mb-4 leading-relaxed">
                         {plan.requirement}
                       </p>
                     )}
@@ -241,7 +247,7 @@ export function MembershipPage() {
               </h2>
             </div>
             <p className="text-xs uppercase tracking-[0.12em] leading-relaxed text-zinc-600 dark:text-neutral-300 max-w-md">
-              Comprehensive strength facilities, structured group conditioning, and flexible passes tailored to Rosario athletes.
+              Comprehensive strength facilities, structured group conditioning, and flexible passes tailored to dedicated athletes.
             </p>
           </div>
 
@@ -255,7 +261,7 @@ export function MembershipPage() {
                   className="plan-card group rounded-2xl"
                   innerClassName="p-7 flex flex-col justify-between min-h-[260px]"
                 >
-                  <div className="w-12 h-12 rounded-lg bg-[#161519] border border-white/12 flex items-center justify-center text-red shadow-[0_0_24px_rgba(229,9,19,0.2)] group-hover:scale-105 transition-transform duration-200">
+                  <div className="w-12 h-12 rounded-lg bg-[#161519] border border-white/12 flex items-center justify-center text-red-400 shadow-[0_0_24px_rgba(229,9,19,0.2)] group-hover:scale-105 transition-transform duration-200">
                     <IconComp className="w-5 h-5" aria-hidden="true" />
                   </div>
 
@@ -263,7 +269,7 @@ export function MembershipPage() {
                     <h3 className="font-display text-xl font-bold tracking-tight text-white">
                       {card.title}
                     </h3>
-                    <p className="text-xs uppercase tracking-[0.1em] leading-relaxed text-white/60">
+                    <p className="text-xs uppercase tracking-[0.1em] leading-relaxed text-zinc-300">
                       {card.description}
                     </p>
                   </div>
@@ -276,13 +282,13 @@ export function MembershipPage() {
         {/* Official Inclusions, Payment Channels & Policy */}
         <div className="max-w-5xl mx-auto mt-12 rounded-2xl border border-white/10 bg-surface p-6 md:p-8 grid grid-cols-1 md:grid-cols-2 gap-8">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-neutral-400 mb-3">
+            <p className="text-xs font-semibold uppercase tracking-widest text-zinc-300 mb-3">
               Membership Inclusions
             </p>
             <ul className="space-y-2.5">
               {MEMBERSHIP_INCLUSIONS.map((item) => (
-                <li key={item} className="flex items-start gap-2.5 text-sm text-white/60">
-                  <span className="text-red font-bold">•</span>
+                <li key={item} className="flex items-start gap-2.5 text-sm text-zinc-200">
+                  <span className="text-red-400 font-bold">•</span>
                   <span>{item}</span>
                 </li>
               ))}
@@ -291,14 +297,14 @@ export function MembershipPage() {
 
           <div className="space-y-4">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-widest text-neutral-400 mb-2">
+              <p className="text-xs font-semibold uppercase tracking-widest text-zinc-300 mb-2">
                 Accepted Payment Methods
               </p>
               <div className="flex flex-wrap gap-2">
                 {PAYMENT_METHOD_OPTIONS.slice(0, 6).map((pm) => (
                   <span
                     key={pm.value}
-                    className="px-3 py-1 rounded-lg border border-white/10 bg-white/[0.02] text-xs text-white/70"
+                    className="px-3 py-1 rounded-lg border border-white/15 bg-white/[0.04] text-xs text-zinc-200"
                   >
                     {pm.label}
                   </span>
@@ -306,12 +312,12 @@ export function MembershipPage() {
               </div>
             </div>
 
-            <div className="pt-2 border-t border-white/10 space-y-1.5 text-xs text-neutral-400 leading-relaxed">
+            <div className="pt-2 border-t border-white/10 space-y-1.5 text-xs text-zinc-300 leading-relaxed">
               <p>
-                <strong className="text-white/70">Annual Membership Card:</strong> Valid for 12 months; annual renewal is ₱1,000 (requires at least a 3-month gym subscription).
+                <strong className="text-white">Annual Membership Card:</strong> Valid for 12 months; annual renewal is ₱1,000 (requires at least a 3-month gym subscription).
               </p>
               <p>
-                <strong className="text-white/70">Cancellation Policy:</strong> All memberships, packages, and day passes are strictly non-refundable. Personal training is available as an add-on.
+                <strong className="text-white">Cancellation Policy:</strong> All memberships, packages, and day passes are strictly non-refundable. Personal training is available as an add-on.
               </p>
             </div>
           </div>

@@ -46,6 +46,7 @@ export function Header() {
   const { theme, toggleTheme } = useDotTheme()
 
   const isLight = theme === 'light'
+  const logoSrc = isLight ? '/assets/logos/thedgym-light.png' : '/assets/logos/thedgym.png'
 
   const profileTarget =
     isAuthenticated && user
@@ -59,26 +60,41 @@ export function Header() {
 
   return (
     <>
-      {/* Desktop Transparent Editorial Navigation */}
-      <header className="hidden lg:block fixed top-0 inset-x-0 z-40 py-4 bg-transparent font-body">
-        <div className="max-w-[1440px] mx-auto px-8 flex items-center justify-between gap-6">
-          {/* Original The DGym Brand Image Logo */}
+      {/* Desktop Full-Color Logo Layer (outside mix-blend-difference so brand crimson stays intact) */}
+      <div className="hidden lg:block fixed top-0 inset-x-0 z-[41] py-4 bg-transparent pointer-events-none font-body">
+        <div className="w-full px-6 xl:px-8 flex items-center">
           <Link
             to="/"
-            aria-label="The DGym Rosario — Home"
-            className="inline-flex items-center transition-transform duration-200 hover:scale-[1.03]"
+            aria-label="The DGym — Home"
+            className="pointer-events-auto inline-flex items-center transition-transform duration-200 hover:scale-[1.03]"
           >
             <img
-              src={isLight ? '/assets/logos/thedgym-light.png' : '/assets/logos/thedgym.png'}
+              src={logoSrc}
               alt="The DGym"
               width={140}
               height={44}
               className="h-9 xl:h-10 w-auto object-contain"
             />
           </Link>
+        </div>
+      </div>
+
+      {/* Desktop Transparent Editorial Navigation (per-pixel inverted over light/dark surfaces) */}
+      <header className="hidden lg:block fixed top-0 inset-x-0 z-40 py-4 bg-transparent font-body mix-blend-difference pointer-events-none">
+        <div className="w-full px-6 xl:px-8 flex items-center justify-between gap-6">
+          {/* Layout spacer matching logo dimensions */}
+          <span aria-hidden="true" className="invisible pointer-events-none inline-flex items-center">
+            <img
+              src={logoSrc}
+              alt=""
+              width={140}
+              height={44}
+              className="h-9 xl:h-10 w-auto object-contain"
+            />
+          </span>
 
           {/* Center Horizontal Nav Links */}
-          <nav aria-label="Primary Navigation" className="flex items-center gap-12 xl:gap-16">
+          <nav aria-label="Primary Navigation" className="pointer-events-auto flex items-center gap-12 xl:gap-16">
             {DESKTOP_NAV_LINKS.map((item) => {
               const isActive = location.pathname === item.href
               return (
@@ -86,12 +102,10 @@ export function Header() {
                   key={item.href}
                   to={item.href}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`text-xs font-medium uppercase tracking-[0.18em] transition-colors duration-200 ${
+                  className={`relative pb-1 text-xs uppercase tracking-[0.18em] text-white after:content-[''] after:absolute after:inset-x-0 after:bottom-0 after:bg-white after:transition-transform after:duration-200 ${
                     isActive
-                      ? 'cinema-red-glow font-semibold'
-                      : isLight
-                        ? 'text-zinc-800 hover:text-zinc-950'
-                        : 'text-neutral-200 hover:text-white drop-shadow-[0_1px_6px_rgba(0,0,0,0.65)]'
+                      ? 'font-bold after:h-[2px] after:scale-x-100'
+                      : 'font-medium after:h-[1.5px] after:scale-x-0 hover:after:scale-x-100 after:origin-left'
                   }`}
                 >
                   {item.label}
@@ -104,12 +118,10 @@ export function Header() {
           <Link
             to={profileTarget.link}
             aria-label={profileTarget.ariaLabel}
-            className={`inline-flex items-center text-xs font-semibold uppercase tracking-[0.18em] transition-colors duration-200 ${
+            className={`pointer-events-auto relative pb-1 inline-flex items-center text-xs uppercase tracking-[0.18em] text-white after:content-[''] after:absolute after:inset-x-0 after:bottom-0 after:bg-white after:transition-transform after:duration-200 ${
               location.pathname === profileTarget.link
-                ? 'cinema-red-glow'
-                : isLight
-                  ? 'text-zinc-900 hover:text-red'
-                  : 'text-white hover:text-red drop-shadow-[0_1px_6px_rgba(0,0,0,0.65)]'
+                ? 'font-bold after:h-[2px] after:scale-x-100'
+                : 'font-semibold after:h-[1.5px] after:scale-x-0 hover:after:scale-x-100 after:origin-left'
             }`}
           >
             <span>{profileTarget.label}</span>
@@ -126,7 +138,7 @@ export function Header() {
           socialItems={SOCIAL_ITEMS}
           displaySocials
           displayItemNumbering
-          logoUrl={isLight ? '/assets/logos/thedgym-light.png' : '/assets/logos/thedgym.png'}
+          logoUrl={logoSrc}
           menuButtonColor={isLight ? '#111111' : '#ffffff'}
           openMenuButtonColor={isLight ? '#111111' : '#ffffff'}
           accentColor="#E5201A"

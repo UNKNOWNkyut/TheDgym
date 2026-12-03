@@ -25,7 +25,7 @@ const STANDARDS: readonly StandardItem[] = [
   },
   {
     label: 'Community',
-    body: 'A welcoming training environment in Rosario, Batangas with lounge workspace, free Wi-Fi, and monthly fitness challenges.',
+    body: 'A welcoming training environment with lounge workspace, free Wi-Fi, and monthly fitness challenges.',
   },
 ]
 
@@ -69,7 +69,7 @@ export function AboutPage() {
     <>
       <SEO
         title="About"
-        description="Learn about The DGym Rosario Batangas — High End Premium Weightlifting, Powerlifting, and Fitness Gym in Rosario, Batangas."
+        description="Learn about The DGym — High End Premium Weightlifting, Powerlifting, and Fitness Gym built for people who demand real results."
         canonical="https://thedgym.com/about"
         ogImage="/assets/images/img15.jpg"
       />
@@ -94,10 +94,10 @@ export function AboutPage() {
               Elevate Your Fitness Journey
             </h2>
             <p className="text-base text-zinc-600 dark:text-zinc-400 leading-relaxed mb-4 max-w-lg">
-              The DGym Rosario Batangas was built with one purpose: give every lifter and athlete an environment where serious training thrives. Premium Technogym machines, Rogue powerlifting platforms, dedicated coaching, and an electric atmosphere.
+              The DGym was built with one purpose: give every lifter and athlete an environment where serious training thrives. Premium Technogym machines, Rogue powerlifting platforms, dedicated coaching, and an electric atmosphere.
             </p>
             <p className="text-base text-zinc-600 dark:text-zinc-400 leading-relaxed max-w-lg">
-              Located in Rosario, Batangas, we provide the community with an unmatched facility that never cuts corners on equipment quality or athletic support.
+              We provide our community with an unmatched facility that never cuts corners on equipment quality or athletic support.
             </p>
           </div>
 
@@ -105,7 +105,7 @@ export function AboutPage() {
           <div className="relative rounded-2xl overflow-hidden aspect-video lg:aspect-square">
             <img
               src="/assets/images/img15.jpg"
-              alt="The DGym Rosario Batangas interior — plate-loaded machinery and Technogym equipment floor"
+              alt="The DGym interior — plate-loaded machinery and Technogym equipment floor"
               className="w-full h-full object-cover"
               loading="lazy"
             />
@@ -138,20 +138,22 @@ export function AboutPage() {
                 <h3 className="font-display text-xl font-bold uppercase tracking-wide text-zinc-950 dark:text-white mb-2">
                   {v.label}
                 </h3>
-                <p className="text-sm text-zinc-600 dark:text-white/65 leading-relaxed">{v.body}</p>
+                <p className="text-sm text-zinc-600 dark:text-zinc-300 leading-relaxed">{v.body}</p>
               </GlowGlassCard>
             ))}
           </div>
         </div>
 
-        {/* Location note */}
+        {/* Training CTA */}
         <div className="reveal p-8 rounded-2xl border border-zinc-200 dark:border-white/8 bg-white dark:bg-surface shadow-xs dark:shadow-none flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="max-w-2xl">
             <h2 className="font-display text-2xl font-bold uppercase tracking-wide text-zinc-950 dark:text-white mb-1">
-              {GYM_INFO.streetAddress}
+              Ready To Start Training?
             </h2>
-            <p className="text-sm text-zinc-600 dark:text-white/65 mb-2">{GYM_INFO.landmark}</p>
-            <p className="text-xs text-zinc-500 dark:text-white/55">
+            <p className="text-sm text-zinc-600 dark:text-zinc-300 mb-2">
+              Explore our memberships or reach out for facility tours, directions, and coaching inquiries.
+            </p>
+            <p className="text-xs text-zinc-600 dark:text-zinc-300">
               {GYM_INFO.operatingHoursSummary}
             </p>
           </div>

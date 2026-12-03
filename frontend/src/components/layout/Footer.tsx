@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { Mail, MapPin, Phone, ExternalLink } from 'lucide-react'
+import { Mail, Phone, ExternalLink } from 'lucide-react'
 import { GYM_INFO } from '@/constants/gymInfo'
 import { useDotTheme } from '@/components/ui/dot-pattern'
 
@@ -39,7 +39,7 @@ export function Footer() {
               href={GYM_INFO.facebookUrl}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label="Follow The DGym Rosario Batangas on Facebook"
+              aria-label="Follow The DGym on Facebook"
               className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-red hover:opacity-80 transition-opacity"
             >
               <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
@@ -78,14 +78,13 @@ export function Footer() {
             ))}
           </nav>
 
-          {/* Right: Location & Copyright */}
+          {/* Right: Copyright & Hours */}
           <div className="flex flex-col sm:items-end gap-1 text-xs">
-            <p className={`inline-flex items-center gap-1.5 ${isLight ? 'text-zinc-700' : 'text-neutral-300'}`}>
-              <MapPin className="w-3.5 h-3.5 text-red shrink-0" aria-hidden="true" />
-              <span>{GYM_INFO.streetAddress}</span>
+            <p className={isLight ? 'text-zinc-700' : 'text-neutral-300'}>
+              &copy; {CURRENT_YEAR} {GYM_INFO.shortName}
             </p>
             <p className={isLight ? 'text-zinc-500' : 'text-neutral-400'}>
-              &copy; {CURRENT_YEAR} {GYM_INFO.facebookLabel} &bull; {GYM_INFO.operatingHoursSummary}
+              {GYM_INFO.operatingHoursSummary}
             </p>
           </div>
         </div>

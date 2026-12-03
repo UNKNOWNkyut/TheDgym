@@ -67,7 +67,7 @@ export function ClassesPage() {
     <>
       <SEO
         title="Group Classes & Training"
-        description="Free 6:00 PM TABATA (Coach Marta) and HIIT (Coach Kresler) group fitness classes at The DGym in Rosario, Batangas."
+        description="Free 6:00 PM TABATA (Coach Marta) and HIIT (Coach Kresler) group fitness classes at The DGym."
         canonical="https://thedgym.com/classes"
         ogImage="/assets/images/img14.jpg"
       />
@@ -100,32 +100,32 @@ export function ClassesPage() {
                       {cls.name}
                     </h2>
                   </div>
-                  <Badge variant="success" dot>{cls.rateLabel}</Badge>
+                  <Badge variant="success" dot onDark>{cls.rateLabel}</Badge>
                 </div>
 
-                <p className="text-sm text-white/60 leading-relaxed mb-6">
+                <p className="text-sm text-zinc-200 leading-relaxed mb-6">
                   {cls.description}
                 </p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm border-t border-white/10 pt-4">
                 <div>
-                  <span className="block text-neutral-400 uppercase text-[11px] tracking-widest mb-0.5">
+                  <span className="block text-zinc-300 uppercase text-[11px] tracking-widest mb-0.5">
                     Instructor
                   </span>
                   <span className="text-white font-medium">{cls.coachName}</span>
                 </div>
                 <div>
-                  <span className="block text-neutral-400 uppercase text-[11px] tracking-widest mb-0.5">
+                  <span className="block text-zinc-300 uppercase text-[11px] tracking-widest mb-0.5">
                     Time
                   </span>
                   <span className="text-white font-medium">{cls.scheduleTime}</span>
                 </div>
                 <div>
-                  <span className="block text-neutral-400 uppercase text-[11px] tracking-widest mb-0.5">
+                  <span className="block text-zinc-300 uppercase text-[11px] tracking-widest mb-0.5">
                     Level
                   </span>
-                  <span className="text-white/80">{cls.level}</span>
+                  <span className="text-zinc-200">{cls.level}</span>
                 </div>
               </div>
             </GlowGlassCard>
@@ -149,15 +149,15 @@ export function ClassesPage() {
                 >
                   <div>
                     <div className="flex items-center gap-2 mb-1">
-                      <Badge variant="default" size="sm">
+                      <Badge variant="default" size="sm" onDark>
                         {CLASS_TYPE_LABELS[session.class_type] ?? session.class_type}
                       </Badge>
                       {session.coach_name && (
-                        <span className="text-xs text-white/50">{session.coach_name}</span>
+                        <span className="text-xs text-zinc-300">{session.coach_name}</span>
                       )}
                     </div>
                     <h3 className="text-base font-semibold text-white">{session.name}</h3>
-                    <p className="text-xs text-neutral-400 mt-0.5">
+                    <p className="text-xs text-zinc-300 mt-0.5">
                       {new Date(session.scheduled_at).toLocaleString('en-PH', {
                         timeZone: 'Asia/Manila',
                         weekday: 'short',
@@ -171,10 +171,10 @@ export function ClassesPage() {
                     </p>
                   </div>
                   <div className="text-right shrink-0">
-                    <p className="text-xs text-white/70">
+                    <p className="text-xs text-zinc-200">
                       {session.enrolled_count}/{session.max_capacity} slots
                     </p>
-                    <p className="text-[11px] text-green-400">Free w/ Plan</p>
+                    <p className="text-[11px] text-emerald-300">Free w/ Plan</p>
                   </div>
                 </div>
               ))}
@@ -191,13 +191,13 @@ export function ClassesPage() {
             <div className="rounded-2xl overflow-hidden border border-white/8 bg-surface-2 aspect-video relative group">
               <img
                 src="/assets/images/img14.jpg"
-                alt="Group fitness class training together on the turf at The DGym Rosario Batangas"
+                alt="Group fitness class training together on the turf at The DGym"
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                 loading="lazy"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
               <div className="absolute bottom-4 left-4 right-4">
-                <span className="text-[10px] font-semibold uppercase tracking-widest text-red">Turf & Boxing Zone</span>
+                <span className="text-[10px] font-semibold uppercase tracking-widest text-red-400">Turf & Boxing Zone</span>
                 <p className="text-sm font-bold text-white mt-0.5">High-energy conditioning and team training</p>
               </div>
             </div>
@@ -205,13 +205,13 @@ export function ClassesPage() {
             <div className="rounded-2xl overflow-hidden border border-white/8 bg-surface-2 aspect-video relative group">
               <img
                 src="/assets/images/img17.jpg"
-                alt="The DGym community group class photo with trainers in Rosario, Batangas"
+                alt="The DGym community group class photo with trainers"
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                 loading="lazy"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
               <div className="absolute bottom-4 left-4 right-4">
-                <span className="text-[10px] font-semibold uppercase tracking-widest text-red">Community Spirit</span>
+                <span className="text-[10px] font-semibold uppercase tracking-widest text-red-400">Community Spirit</span>
                 <p className="text-sm font-bold text-white mt-0.5">Supportive environment for every fitness level</p>
               </div>
             </div>

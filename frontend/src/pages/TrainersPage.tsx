@@ -53,7 +53,7 @@ export function TrainersPage() {
     <>
       <SEO
         title="Personal Trainers & Coaches"
-        description="Train with Coach Ivan, Coach Marta, and Coach Kresler at The DGym Rosario Batangas. Official 12-session Muscle Gain and Boxing packages."
+        description="Train with Coach Ivan, Coach Marta, and Coach Kresler at The DGym. Official 12-session Muscle Gain and Boxing packages."
         canonical="https://thedgym.com/trainers"
         ogImage="/assets/images/img4.jpg"
       />
@@ -101,13 +101,13 @@ export function TrainersPage() {
           <div className="relative rounded-2xl overflow-hidden border border-zinc-200 dark:border-white/8 bg-surface-2 aspect-video lg:aspect-[4/3] shadow-2xl">
             <img
               src="/assets/images/img6.jpg"
-              alt="Coach personal training session in action at The DGym Rosario Batangas"
+              alt="Coach personal training session in action at The DGym"
               className="w-full h-full object-cover"
               loading="lazy"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
             <div className="absolute bottom-4 left-4 right-4">
-              <span className="text-xs font-semibold uppercase tracking-widest text-red">In Action</span>
+              <span className="text-xs font-semibold uppercase tracking-widest text-red-400">In Action</span>
               <p className="text-base font-bold text-white mt-0.5">Hands-On Form & Technique Coaching</p>
             </div>
           </div>
@@ -129,23 +129,23 @@ export function TrainersPage() {
                 innerClassName="flex flex-col justify-between p-6"
               >
                 <div>
-                  <p className="text-xs uppercase tracking-widest text-red font-semibold mb-1">
+                  <p className="text-xs uppercase tracking-widest text-red-400 font-semibold mb-1">
                     {coach.role}
                   </p>
                   <h3 className="font-display text-2xl font-bold uppercase tracking-wide text-white mb-1">
                     {coach.name}
                   </h3>
-                  <p className="text-xs text-white/60 mb-4">
+                  <p className="text-xs text-zinc-300 mb-4">
                     Focus: {coach.primaryFocus}
                   </p>
-                  <p className="text-sm text-white/70 leading-relaxed mb-5">
+                  <p className="text-sm text-zinc-200 leading-relaxed mb-5">
                     {coach.bio}
                   </p>
                 </div>
 
-                <div className="flex flex-wrap gap-1.5 pt-4 border-t border-white/8">
+                <div className="flex flex-wrap gap-1.5 pt-4 border-t border-white/15">
                   {coach.specialties.map((spec) => (
-                    <Badge key={spec} variant="default" size="sm">
+                    <Badge key={spec} variant="default" size="sm" onDark>
                       {spec}
                     </Badge>
                   ))}
@@ -159,13 +159,13 @@ export function TrainersPage() {
             <div className="relative rounded-2xl overflow-hidden border border-zinc-200 dark:border-white/8 bg-surface-2 aspect-video shadow-xl">
               <img
                 src="/assets/images/img4.jpg"
-                alt="The DGym Coaching Team in official uniform at Rosario, Batangas"
+                alt="The DGym Coaching Team in official uniform"
                 className="w-full h-full object-cover"
                 loading="lazy"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent" />
               <div className="absolute bottom-4 left-4">
-                <span className="text-xs font-semibold uppercase tracking-widest text-red">Official Staff</span>
+                <span className="text-xs font-semibold uppercase tracking-widest text-red-400">Official Staff</span>
                 <p className="text-base font-bold text-white mt-0.5">The DGym Certified Coaches</p>
               </div>
             </div>
@@ -180,9 +180,9 @@ export function TrainersPage() {
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent" />
               <div className="absolute bottom-6 left-6 right-6">
-                <span className="text-xs font-semibold uppercase tracking-widest text-red">Coach Standard</span>
+                <span className="text-xs font-semibold uppercase tracking-widest text-red-400">Coach Standard</span>
                 <p className="text-lg font-bold text-white mt-1">"I Can Do All Things Through Christ Who Strengthens Me"</p>
-                <p className="text-xs text-white/50 mt-1 uppercase tracking-wider">Philippians 4:13</p>
+                <p className="text-xs text-zinc-300 mt-1 uppercase tracking-wider">Philippians 4:13</p>
               </div>
             </div>
           </div>
@@ -205,10 +205,10 @@ export function TrainersPage() {
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-3">
-                    <Badge variant="red" size="sm">
+                    <Badge variant="red" size="sm" onDark>
                       {pkg.sessionsCount} Sessions
                     </Badge>
-                    <span className="text-xs text-white/60">
+                    <span className="text-xs text-zinc-300">
                       {pkg.durationLabel}
                     </span>
                   </div>
@@ -221,11 +221,11 @@ export function TrainersPage() {
                     {pkg.priceFormatted}
                   </p>
 
-                  <p className="text-xs uppercase tracking-widest text-white/60 mb-3">
-                    Assigned: <span className="text-white/90">{pkg.coachesLabel}</span>
+                  <p className="text-xs uppercase tracking-widest text-zinc-300 mb-3">
+                    Assigned: <span className="text-white">{pkg.coachesLabel}</span>
                   </p>
 
-                  <p className="text-sm text-white/70 leading-relaxed mb-6">
+                  <p className="text-sm text-zinc-200 leading-relaxed mb-6">
                     {pkg.description}
                   </p>
                 </div>
@@ -252,7 +252,7 @@ export function TrainersPage() {
             Ready to train with a DGym Coach?
           </h2>
           <p className="text-sm text-zinc-600 dark:text-zinc-400 mb-8 max-w-md mx-auto leading-relaxed">
-            Call {GYM_INFO.phoneDisplay}, message us on Facebook, or submit an inquiry to start your 12-session Muscle Gain or Boxing package in Rosario, Batangas.
+            Call {GYM_INFO.phoneDisplay}, message us on Facebook, or submit an inquiry to start your 12-session Muscle Gain or Boxing package.
           </p>
           <div className="flex flex-wrap justify-center gap-3">
             <Link to={bookingHref}><Button size="lg">{bookingLabel}</Button></Link>
@@ -260,7 +260,7 @@ export function TrainersPage() {
               <Button
                 variant="secondary"
                 size="lg"
-                className="!border-zinc-300 !text-zinc-900 hover:!bg-zinc-900/5 hover:!border-zinc-400 dark:!border-white/15 dark:!text-white dark:hover:!bg-white/5 dark:hover:!border-white/25"
+                className="!bg-white !border-zinc-300 !text-zinc-900 hover:!bg-zinc-100 hover:!border-zinc-400 dark:!bg-surface-2 dark:!border-white/15 dark:!text-white dark:hover:!bg-surface-3 dark:hover:!border-white/25"
               >
                 Facebook Page
               </Button>

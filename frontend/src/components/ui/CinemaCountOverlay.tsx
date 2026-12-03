@@ -1,4 +1,5 @@
 import { useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { gsap } from 'gsap'
 import { useGSAP } from '@gsap/react'
 
@@ -47,15 +48,15 @@ export function CinemaCountOverlay({
     { scope: overlayRef, dependencies: [visible, durationMs] },
   )
 
-  if (!visible) return null
+  if (!visible || typeof document === 'undefined') return null
 
-  return (
+  return createPortal(
     <div
       ref={overlayRef}
       role="status"
       aria-live="polite"
       aria-label={label}
-      className="fixed inset-0 z-[9999] flex items-center justify-center bg-[#09080A] px-6 text-white select-none"
+      className="fixed inset-0 z-[99999] flex items-center justify-center bg-[#09080A] px-6 text-white select-none"
       style={{
         backgroundImage:
           'radial-gradient(circle at 50% 45%, rgba(229, 9, 19, 0.14) 0%, rgba(9, 8, 10, 0.94) 55%, #09080A 100%)',
@@ -67,6 +68,7 @@ export function CinemaCountOverlay({
       >
         0%
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useLocation } from 'react-router-dom'
 import { gsap } from 'gsap'
 import { useGSAP } from '@gsap/react'
@@ -112,14 +113,14 @@ export function CinemaIntroLoader() {
     { scope: overlayRef, dependencies: [shouldRender] },
   )
 
-  if (!shouldRender) return null
+  if (!shouldRender || typeof document === 'undefined') return null
 
-  return (
+  return createPortal(
     <div ref={overlayRef} role="status" aria-live="polite" aria-label="Loading The DGym">
       {/* Stage 1: Dark canvas & centered percentage counter */}
       <div
         ref={stageRef}
-        className="fixed inset-0 z-[1000] flex items-center justify-center bg-[#09080A] px-6 text-white select-none"
+        className="fixed inset-0 z-[99998] flex items-center justify-center bg-[#09080A] px-6 text-white select-none"
         style={{
           backgroundImage:
             'radial-gradient(circle at 50% 45%, rgba(229, 9, 19, 0.14) 0%, rgba(9, 8, 10, 0.94) 55%, #09080A 100%)',
@@ -134,7 +135,7 @@ export function CinemaIntroLoader() {
       </div>
 
       {/* Stage 2: Four Crimson GPU Shutter Stripes */}
-      <div aria-hidden="true" className="fixed inset-0 z-[1001] flex pointer-events-none">
+      <div aria-hidden="true" className="fixed inset-0 z-[99999] flex pointer-events-none">
         {SHUTTER_COLUMNS.map((col) => (
           <div
             key={col}
@@ -142,6 +143,7 @@ export function CinemaIntroLoader() {
           />
         ))}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

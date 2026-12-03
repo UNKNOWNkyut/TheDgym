@@ -146,7 +146,7 @@ export function RootLayout({ children }: RootLayoutProps) {
           </div>
 
           <span
-            aria-label="Current Rosario Batangas local time"
+            aria-label="Current local time"
             className={`tabular-nums ${isLight ? 'text-zinc-700' : 'text-neutral-200'}`}
           >
             {clockText}
