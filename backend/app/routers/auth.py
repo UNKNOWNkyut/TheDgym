@@ -1279,7 +1279,7 @@ def _resolve_reset_base_url(request: Request) -> str:
         origin = request.headers.get("origin")
         if origin and is_allowed_origin(origin):
             return origin.strip().rstrip("/")
-    return settings.FRONTEND_URL
+    return (settings.FRONTEND_URL or "").strip().rstrip("/")
 
 
 @router.post(

@@ -10,7 +10,8 @@ import sys
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock, patch
 from urllib.parse import parse_qs, urlparse
 
 from httpx import ASGITransport, AsyncClient
@@ -28,6 +29,7 @@ from app.main import app
 from app.models.audit_log import AuditLog
 from app.models.password_reset_token import PasswordResetToken
 from app.models.user import User, UserRole
+from app.services.email_service import send_password_reset_email
 
 
 def _extract_token(reset_url: str) -> str:
@@ -39,8 +41,13 @@ def _extract_token(reset_url: str) -> str:
 
 class PasswordResetFlowTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self) -> None:
-        self._smtp_patch = patch.object(settings, "SMTP_HOST", "")
-        self._smtp_patch.start()
+        self._email_patches = [
+            patch.object(settings, "SMTP_HOST", ""),
+            patch.object(settings, "BREVO_API_KEY", ""),
+            patch.object(settings, "RESEND_API_KEY", ""),
+        ]
+        for p in self._email_patches:
+            p.start()
         self.tmp_dir = tempfile.mkdtemp(prefix="dgym_pwreset_")
         self.db_path = os.path.join(self.tmp_dir, "test_reset.db")
         self.engine = create_async_engine(
@@ -72,7 +79,8 @@ class PasswordResetFlowTests(unittest.IsolatedAsyncioTestCase):
             await s.refresh(self.user)
 
     async def asyncTearDown(self) -> None:
-        self._smtp_patch.stop()
+        for p in self._email_patches:
+            p.stop()
         async with self.SessionLocal() as s:
             await reset_rate_limit_state(s)
         app.dependency_overrides.clear()
@@ -263,6 +271,124 @@ class PasswordResetFlowTests(unittest.IsolatedAsyncioTestCase):
                 await s.execute(select(User).where(User.id == self.user.id))
             ).scalar_one()
             self.assertTrue(verify_password("OldPassword123!", refreshed.hashed_password))
+
+    async def test_forgot_password_brevo_https_api_and_clean_url_slash(self) -> None:
+        mock_post = AsyncMock(return_value=SimpleNamespace(status_code=201, text='{"messageId":"1"}'))
+        mock_client = MagicMock(post=mock_post)
+        mock_cm = MagicMock(__aenter__=AsyncMock(return_value=mock_client), __aexit__=AsyncMock(return_value=False))
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://127.0.0.1:8000") as client:
+            with (
+                patch.object(settings, "ENVIRONMENT", "production"),
+                patch.object(settings, "FRONTEND_URL", "https://thedgym.onrender.com///"),
+                patch.object(settings, "BREVO_API_KEY", "xkeysib-test"),
+                patch.object(settings, "SMTP_FROM_EMAIL", "bossiluy0@gmail.com"),
+                patch("app.services.email_service.httpx.AsyncClient", return_value=mock_cm),
+            ):
+                resp = await client.post(
+                    "/api/auth/forgot-password",
+                    json={"email": "  RESET.MEMBER@THEDGYM.PH  "},
+                )
+        self.assertEqual(resp.status_code, 200)
+        self.assertIsNone(resp.json()["dev_reset_url"])
+        self.assertEqual(mock_post.await_count, 1)
+        url_called = mock_post.await_args.args[0]
+        payload_sent = mock_post.await_args.kwargs["json"]
+        self.assertEqual(url_called, "https://api.brevo.com/v3/smtp/email")
+        self.assertEqual(payload_sent["to"][0]["email"], "reset.member@thedgym.ph")
+        self.assertIn("https://thedgym.onrender.com/reset-password?token=", payload_sent["textContent"])
+        self.assertNotIn("//reset-password", payload_sent["textContent"])
+
+    async def test_brevo_failure_returns_false_without_breaking_endpoint(self) -> None:
+        mock_post = AsyncMock(return_value=SimpleNamespace(status_code=401, text='{"message":"unauthorized"}'))
+        mock_client = MagicMock(post=mock_post)
+        mock_cm = MagicMock(__aenter__=AsyncMock(return_value=mock_client), __aexit__=AsyncMock(return_value=False))
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://127.0.0.1:8000") as client:
+            with (
+                patch.object(settings, "ENVIRONMENT", "production"),
+                patch.object(settings, "BREVO_API_KEY", "bad-key"),
+                patch("app.services.email_service.httpx.AsyncClient", return_value=mock_cm),
+            ):
+                resp = await client.post(
+                    "/api/auth/forgot-password",
+                    json={"email": "reset.member@thedgym.ph"},
+                )
+                ok = await send_password_reset_email(
+                    to_email="reset.member@thedgym.ph",
+                    full_name="Reset Member",
+                    reset_url="https://thedgym.onrender.com/reset-password?token=abc",
+                    expires_minutes=30,
+                )
+        self.assertEqual(resp.status_code, 200)
+        self.assertFalse(ok)
+
+    async def test_resend_https_api_delivery_succeeds(self) -> None:
+        mock_post = AsyncMock(return_value=SimpleNamespace(status_code=200, text='{"id":"re_1"}'))
+        mock_client = MagicMock(post=mock_post)
+        mock_cm = MagicMock(__aenter__=AsyncMock(return_value=mock_client), __aexit__=AsyncMock(return_value=False))
+        with (
+            patch.object(settings, "RESEND_API_KEY", "re_test_key"),
+            patch.object(settings, "SMTP_FROM_EMAIL", "noreply@thedgym.com"),
+            patch("app.services.email_service.httpx.AsyncClient", return_value=mock_cm),
+        ):
+            ok = await send_password_reset_email(
+                to_email="reset.member@thedgym.ph",
+                full_name="Reset Member",
+                reset_url="https://thedgym.onrender.com/reset-password?token=abc",
+                expires_minutes=30,
+            )
+        self.assertTrue(ok)
+        self.assertEqual(mock_post.await_args.args[0], "https://api.resend.com/emails")
+
+    async def test_smtp_starttls_587_and_implicit_ssl_465(self) -> None:
+        mock_client = MagicMock()
+        mock_ctx = MagicMock()
+        mock_ctx.__enter__.return_value = mock_client
+        mock_ctx.__exit__.return_value = False
+
+        with (
+            patch.object(settings, "SMTP_HOST", "smtp.gmail.com"),
+            patch.object(settings, "SMTP_PORT", 587),
+            patch.object(settings, "SMTP_USE_TLS", True),
+            patch.object(settings, "SMTP_USERNAME", "bossiluy0@gmail.com"),
+            patch.object(settings, "SMTP_PASSWORD", "app-pass"),
+            patch("app.services.email_service.smtplib.SMTP", return_value=mock_ctx) as smtp_cls,
+        ):
+            ok_587 = await send_password_reset_email(
+                to_email="reset.member@thedgym.ph",
+                full_name="Reset Member",
+                reset_url="http://127.0.0.1:5173/reset-password?token=abc",
+                expires_minutes=30,
+            )
+        self.assertTrue(ok_587)
+        smtp_cls.assert_called_once()
+        self.assertEqual(mock_client.ehlo.call_count, 2)
+        mock_client.starttls.assert_called_once()
+        mock_client.login.assert_called_once_with("bossiluy0@gmail.com", "app-pass")
+        mock_client.send_message.assert_called_once()
+
+        ssl_client = MagicMock()
+        ssl_ctx = MagicMock()
+        ssl_ctx.__enter__.return_value = ssl_client
+        ssl_ctx.__exit__.return_value = False
+        with (
+            patch.object(settings, "SMTP_HOST", "smtp.gmail.com"),
+            patch.object(settings, "SMTP_PORT", 465),
+            patch.object(settings, "SMTP_USERNAME", "bossiluy0@gmail.com"),
+            patch.object(settings, "SMTP_PASSWORD", "app-pass"),
+            patch("app.services.email_service.smtplib.SMTP_SSL", return_value=ssl_ctx) as ssl_cls,
+        ):
+            ok_465 = await send_password_reset_email(
+                to_email="reset.member@thedgym.ph",
+                full_name="Reset Member",
+                reset_url="http://127.0.0.1:5173/reset-password?token=abc",
+                expires_minutes=30,
+            )
+        self.assertTrue(ok_465)
+        ssl_cls.assert_called_once()
+        ssl_client.ehlo.assert_called_once()
+        ssl_client.starttls.assert_not_called()
+        ssl_client.login.assert_called_once_with("bossiluy0@gmail.com", "app-pass")
+        ssl_client.send_message.assert_called_once()
 
 
 if __name__ == "__main__":

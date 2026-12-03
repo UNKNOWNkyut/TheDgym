@@ -165,6 +165,11 @@ class Settings:
             os.getenv("SMTP_USE_TLS", "true").lower().strip()
             in ("1", "true", "yes", "on")
         )
+        self.EMAIL_FROM_NAME: str = (
+            os.getenv("EMAIL_FROM_NAME", "The DGym").strip() or "The DGym"
+        )
+        self.BREVO_API_KEY: str = os.getenv("BREVO_API_KEY", "").strip()
+        self.RESEND_API_KEY: str = os.getenv("RESEND_API_KEY", "").strip()
 
 
 def validate_settings(cfg: Settings) -> None:
