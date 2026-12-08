@@ -1,5 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { useGSAP } from '@gsap/react';
 import {
   Calendar,
   CreditCard,
@@ -9,6 +12,8 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { SEO } from '@/components/ui/SEO';
+import { AnimatedCounter } from '@/components/ui/AnimatedCounter';
+import { prefersReducedMotion } from '@/utils/motion';
 import { CollapsibleTablePreview } from '@/components/ui/CollapsibleTablePreview';
 import { InactiveMemberPortalView } from '@/components/dashboard/InactiveMemberPortalView';
 import { MemberClassesSection } from '@/components/dashboard/MemberClassesSection';
@@ -28,6 +33,8 @@ import type {
   User,
   UserRole,
 } from '@/types/auth';
+
+gsap.registerPlugin(ScrollTrigger);
 
 type MemberPortalProps = {
   user: User;
@@ -366,9 +373,31 @@ function MemberPortalDashboard({ user }: MemberPortalProps) {
   const isLoadingBookings = viewMode === 'ACTIVE' && ((!hasLoadedBookings && !bookingsError) || isRefreshingBookings);
 
   const activationStepsCompleted = isPendingPayment ? 2 : 1;
+  const portalRef = useRef<HTMLDivElement>(null);
+
+  useGSAP(
+    () => {
+      if (!portalRef.current || prefersReducedMotion()) return;
+      const items = portalRef.current.querySelectorAll('.member-reveal');
+      if (!items.length) return;
+      gsap.fromTo(
+        items,
+        { opacity: 0, y: 16 },
+        {
+          opacity: 1,
+          y: 0,
+          duration: 0.48,
+          stagger: 0.045,
+          ease: 'power3.out',
+          clearProps: 'transform,opacity',
+        },
+      );
+    },
+    { scope: portalRef, dependencies: [viewMode] },
+  );
 
   return (
-    <div className="min-h-screen bg-background text-white font-body antialiased">
+    <div ref={portalRef} className="min-h-screen bg-background text-white font-body antialiased">
       <SEO
         title={`${memberName} — Member Portal`}
         description="The DGym member dashboard & training portal."
@@ -377,7 +406,7 @@ function MemberPortalDashboard({ user }: MemberPortalProps) {
       {/* Main Container */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
         {/* Athlete Profile Welcome Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 pb-6 border-b border-white/10">
+        <div className="member-reveal flex flex-col sm:flex-row sm:items-center justify-between gap-6 pb-6 border-b border-white/10">
           <div className="flex items-start gap-4 min-w-0 flex-1">
             <div
               className={`w-14 h-14 rounded-2xl overflow-hidden flex items-center justify-center font-black text-lg border shrink-0 ${
@@ -439,11 +468,11 @@ function MemberPortalDashboard({ user }: MemberPortalProps) {
 
         {/* CONDITIONAL VIEW: ACTIVE MEMBER */}
         {viewMode === 'ACTIVE' && (
-          <div className="space-y-8 animate-fade-in">
+          <div className="space-y-8">
             {/* Top Summary Cards backed by verified auth & API data */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               {/* Membership Pass Card */}
-              <div className="rounded-2xl border border-white/[0.08] bg-transparent p-5 space-y-2.5 flex flex-col justify-between">
+              <div className="member-reveal rounded-2xl border border-white/[0.08] bg-transparent p-5 space-y-2.5 flex flex-col justify-between">
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-white/50 uppercase tracking-wider flex items-center gap-1.5">
                     <Calendar className="w-3.5 h-3.5 text-emerald-400" />
@@ -466,15 +495,19 @@ function MemberPortalDashboard({ user }: MemberPortalProps) {
               </div>
 
               {/* 1-on-1 Coaching Bookings Card */}
-              <div className="rounded-2xl border border-white/[0.08] bg-transparent p-5 space-y-2.5 flex flex-col justify-between">
+              <div className="member-reveal rounded-2xl border border-white/[0.08] bg-transparent p-5 space-y-2.5 flex flex-col justify-between">
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-white/50 uppercase tracking-wider">Coaching Sessions</span>
                   <Dumbbell className="w-4 h-4 text-blue-400" />
                 </div>
                 <p className="text-xl sm:text-2xl font-black text-white">
-                  {isLoadingBookings
-                    ? 'Loading...'
-                    : `${activePtBookings.length} Upcoming`}
+                  {isLoadingBookings ? (
+                    'Loading...'
+                  ) : (
+                    <>
+                      <AnimatedCounter value={activePtBookings.length} /> Upcoming
+                    </>
+                  )}
                 </p>
                 <div className="text-xs flex items-center justify-between gap-2">
                   <span className="text-white/55 truncate">
@@ -492,15 +525,19 @@ function MemberPortalDashboard({ user }: MemberPortalProps) {
               </div>
 
               {/* Group Class Reservations Card */}
-              <div className="rounded-2xl border border-white/[0.08] bg-transparent p-5 space-y-2.5 flex flex-col justify-between">
+              <div className="member-reveal rounded-2xl border border-white/[0.08] bg-transparent p-5 space-y-2.5 flex flex-col justify-between">
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-white/50 uppercase tracking-wider">Group Classes</span>
                   <Flame className="w-4 h-4 text-orange-400" />
                 </div>
                 <p className="text-xl sm:text-2xl font-black text-white">
-                  {isLoadingClasses
-                    ? 'Loading...'
-                    : `${reservedClasses.length} Reserved`}
+                  {isLoadingClasses ? (
+                    'Loading...'
+                  ) : (
+                    <>
+                      <AnimatedCounter value={reservedClasses.length} /> Reserved
+                    </>
+                  )}
                 </p>
                 <div className="text-xs flex items-center justify-between gap-2">
                   <span className="text-white/55 truncate">
@@ -518,19 +555,21 @@ function MemberPortalDashboard({ user }: MemberPortalProps) {
               </div>
             </div>
 
-            <MemberClassesSection
-              groupClasses={groupClasses}
-              reservedCount={reservedClasses.length}
-              classFeedback={classFeedback}
-              isLoadingClasses={isLoadingClasses}
-              classesError={classesError}
-              togglingClassId={togglingClassId}
-              onRetry={handleRetryClasses}
-              onToggleReservation={handleToggleReservation}
-            />
+            <div className="member-reveal">
+              <MemberClassesSection
+                groupClasses={groupClasses}
+                reservedCount={reservedClasses.length}
+                classFeedback={classFeedback}
+                isLoadingClasses={isLoadingClasses}
+                classesError={classesError}
+                togglingClassId={togglingClassId}
+                onRetry={handleRetryClasses}
+                onToggleReservation={handleToggleReservation}
+              />
+            </div>
 
             {/* My 1-on-1 Coaching Bookings */}
-            <section className="bg-transparent space-y-3">
+            <section className="member-reveal bg-transparent space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-white/[0.08]">
                 <div>
                   <h2 className="text-sm font-bold uppercase tracking-wider text-white">

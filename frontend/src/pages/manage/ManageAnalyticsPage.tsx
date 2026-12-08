@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AnimatePresence } from 'framer-motion'
 import { gsap } from 'gsap'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { useGSAP } from '@gsap/react'
 import { Pause, Play, RefreshCw } from 'lucide-react'
 import { api } from '@/services/api'
@@ -16,6 +17,7 @@ import {
 } from '@/components/ui/animated-table-rows'
 import { SEO } from '@/components/ui/SEO'
 import { AnalyticsMemberModal } from '@/components/manage/AnalyticsMemberModal'
+import { MemberBehaviorModal } from '@/components/manage/MemberBehaviorModal'
 import { DateRangeFilterBar } from '@/components/manage/DateRangeFilterBar'
 import {
   getCurrentMonthFilter,
@@ -23,6 +25,9 @@ import {
   type DateFilterValue,
 } from '@/components/manage/dateFilterUtils'
 import { useAnalyticsLiveSync } from '@/hooks/useAnalyticsLiveSync'
+import { prefersReducedMotion } from '@/utils/motion'
+
+gsap.registerPlugin(ScrollTrigger)
 import type {
   AnalyticsOverview,
   ChurnOverview,
@@ -41,6 +46,7 @@ export function ManageAnalyticsPage() {
   const [churn, setChurn] = useState<ChurnOverview | null>(null)
   const [members, setMembers] = useState<AtRiskMemberItem[]>([])
   const [selectedMember, setSelectedMember] = useState<MemberChurnDetail | null>(null)
+  const [behaviorMember, setBehaviorMember] = useState<AtRiskMemberItem | null>(null)
 
   // AI Retention Strategy State (Phase 7)
   const [strategy, setStrategy] = useState<RetentionStrategy | null>(null)
@@ -230,13 +236,7 @@ export function ManageAnalyticsPage() {
   // GSAP Entrance Animations (respecting prefers-reduced-motion)
   useGSAP(
     () => {
-      if (isLoading) return
-      if (
-        typeof window !== 'undefined' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      ) {
-        return
-      }
+      if (isLoading || prefersReducedMotion()) return
       gsap.fromTo(
         '.analytics-card',
         { opacity: 0, y: 15 },
@@ -714,11 +714,22 @@ export function ManageAnalyticsPage() {
                         <AnimatedTableRow
                           key={m.member_id}
                           index={idx}
+                          onClick={() => setBehaviorMember(m)}
+                          className="group cursor-pointer"
                         >
                           {/* Athlete */}
                           <TableCell className="!py-3.5 !pl-4 !pr-2 font-medium text-white">
-                            <div className="flex flex-col">
-                              <span className="font-semibold text-white">{m.full_name}</span>
+                            <div className="flex flex-col items-start">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  setBehaviorMember(m)
+                                }}
+                                className="text-left font-semibold text-white group-hover:text-red hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red rounded-xs transition-colors cursor-pointer"
+                              >
+                                {m.full_name}
+                              </button>
                               <span className="text-[11px] text-neutral-400 tabular-nums">
                                 {m.member_code}
                               </span>
@@ -825,7 +836,10 @@ export function ManageAnalyticsPage() {
                             <div className="flex items-center justify-end gap-1">
                               <button
                                 type="button"
-                                onClick={() => void handleOpenDiagnosis(m.member_id, 'RETENTION')}
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  void handleOpenDiagnosis(m.member_id, 'RETENTION')
+                                }}
                                 className="px-2 py-1 rounded-lg border border-red/35 bg-red/15 hover:bg-red hover:border-red text-white text-[11px] transition-all font-semibold flex items-center gap-1 cursor-pointer"
                                 title="Open AI Retention Playbook & Offers"
                               >
@@ -834,7 +848,10 @@ export function ManageAnalyticsPage() {
                               </button>
                               <button
                                 type="button"
-                                onClick={() => void handleOpenDiagnosis(m.member_id, 'DIAGNOSIS')}
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  void handleOpenDiagnosis(m.member_id, 'DIAGNOSIS')
+                                }}
                                 className="px-2 py-1 rounded-lg border border-white/15 bg-background hover:bg-white/10 text-neutral-200 hover:text-white text-[11px] font-semibold transition-all cursor-pointer"
                                 title="View ML risk signals and feature vector"
                               >
@@ -852,6 +869,18 @@ export function ManageAnalyticsPage() {
           </CollapsibleTablePreview>
         </div>
       </div>
+
+      {/* Member Behavior Calendar & Churn Diagnostics Modal */}
+      {behaviorMember && (
+        <MemberBehaviorModal
+          member={behaviorMember}
+          onClose={() => setBehaviorMember(null)}
+          onOpenAiStrategy={(memberId) => {
+            setBehaviorMember(null)
+            void handleOpenDiagnosis(memberId, 'RETENTION')
+          }}
+        />
+      )}
 
       {/* Member Diagnosis & AI Retention Modal */}
       {selectedMember && (

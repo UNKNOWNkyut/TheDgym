@@ -24,17 +24,13 @@ import {
   toDateQueryParams,
   type DateFilterValue,
 } from '@/components/manage/dateFilterUtils'
+import {
+  FinanceMonthlyChart,
+  type AnnualMonthPoint,
+} from '@/components/manage/FinanceMonthlyChart'
 import { api } from '@/services/api'
 import { formatPhTime } from '@/utils/dateTime'
 import type { FinanceSummary, PaymentRecord } from '@/types/auth'
-
-interface AnnualMonthPoint {
-  month: number
-  month_name: string
-  revenue: number
-  expenses: number
-  net_income: number
-}
 
 const PAYMENTS_PAGE_SIZE = 15
 
@@ -203,15 +199,6 @@ export function ManageFinancePage() {
       window.clearTimeout(timer)
     }
   }, [dateFilter, paymentSearch, paymentSkip, reloadTick])
-
-  const maxAnnualValue = useMemo(
-    () =>
-      Math.max(
-        1,
-        ...annualData.map((d) => Math.max(d.revenue, d.expenses, Math.max(0, d.net_income))),
-      ),
-    [annualData],
-  )
 
   const hasAnnualActivity = useMemo(
     () => annualData.some((d) => d.revenue !== 0 || d.expenses !== 0 || d.net_income !== 0),
@@ -471,18 +458,18 @@ export function ManageFinancePage() {
 
             <div className="flex flex-wrap items-center gap-4 text-xs">
               <div className="flex items-center gap-2">
-                <span className="w-3.5 h-3.5 rounded-sm bg-blue-500" />
+                <span className="w-3 h-3 rounded-xs bg-emerald-500" />
                 <span className="text-neutral-200 font-medium">Revenue</span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="w-3.5 h-3.5 rounded-sm bg-red" />
+                <span className="w-3 h-3 rounded-xs bg-red" />
                 <span className="text-neutral-200 font-medium">Expenses</span>
               </div>
               <div className="flex items-center gap-2">
-                <span className="w-4 h-1 bg-emerald-400 rounded-full relative flex items-center justify-center">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 absolute" />
+                <span className="w-4 h-0.5 bg-sky-400 rounded-full relative flex items-center justify-center">
+                  <span className="w-2 h-2 rounded-full bg-sky-400 absolute" />
                 </span>
-                <span className="text-emerald-300 font-semibold">Net Income</span>
+                <span className="text-sky-300 font-semibold">Net Income</span>
               </div>
             </div>
           </div>
@@ -508,136 +495,22 @@ export function ManageFinancePage() {
                 No annual financial records available for {activeYear}.
               </div>
             ) : (
-              <div className="relative">
+              <div>
                 {!hasAnnualActivity && (
                   <p className="mb-3 text-xs text-neutral-400">
                     No recorded membership revenue or expenses yet for {activeYear}. Showing verified ₱0.00 monthly totals.
                   </p>
                 )}
-                <div className="h-64 sm:h-72 w-full relative flex items-end justify-between px-2 sm:px-6 pt-6 pb-2 border-b border-white/10 bg-background rounded-t-xl">
-                  <div className="absolute inset-0 flex flex-col justify-between pointer-events-none opacity-10 px-4 py-4">
-                    <div className="w-full border-b border-white" />
-                    <div className="w-full border-b border-white" />
-                    <div className="w-full border-b border-white" />
-                    <div className="w-full border-b border-white" />
-                  </div>
-
-                  <svg
-                    viewBox="0 0 1200 240"
-                    preserveAspectRatio="none"
-                    className="absolute inset-0 w-full h-full pointer-events-none z-10"
-                  >
-                    {annualData.length > 0 && (() => {
-                      const step = 1200 / annualData.length
-                      const points = annualData
-                        .map((d, idx) => {
-                          const x = idx * step + step / 2
-                          const clampedNet = Math.max(0, d.net_income)
-                          const y = Math.max(15, Math.min(225, 220 - (clampedNet / maxAnnualValue) * 190))
-                          return `${x},${y}`
-                        })
-                        .join(' ')
-
-                      return (
-                        <>
-                          <polyline
-                            fill="none"
-                            stroke="#10b981"
-                            strokeWidth="3.5"
-                            points={points}
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          />
-                          {annualData.map((d, idx) => {
-                            const x = idx * step + step / 2
-                            const clampedNet = Math.max(0, d.net_income)
-                            const y = Math.max(15, Math.min(225, 220 - (clampedNet / maxAnnualValue) * 190))
-                            return (
-                              <circle
-                                key={d.month}
-                                cx={x}
-                                cy={y}
-                                r="4.5"
-                                fill="#10b981"
-                                stroke="var(--portal-chart-dot-stroke)"
-                                strokeWidth="2"
-                              />
-                            )
-                          })}
-                        </>
-                      )
-                    })()}
-                  </svg>
-
-                  {annualData.map((monthPoint) => {
-                    const revHeight =
-                      monthPoint.revenue > 0
-                        ? Math.min(100, Math.max(4, (monthPoint.revenue / maxAnnualValue) * 100))
-                        : 0
-                    const expHeight =
-                      monthPoint.expenses > 0
-                        ? Math.min(100, Math.max(4, (monthPoint.expenses / maxAnnualValue) * 100))
-                        : 0
-                    const isSelected =
-                      dateFilter.mode === 'month' && monthPoint.month === dateFilter.month
-
-                    return (
-                      <div
-                        key={monthPoint.month}
-                        onClick={() => {
-                          setDateFilter(buildMonthFilter(activeYear, monthPoint.month))
-                          setPaymentSkip(0)
-                        }}
-                        className={`flex flex-col items-center flex-1 h-full justify-end group relative z-20 cursor-pointer rounded-t transition-all ${
-                          isSelected ? 'bg-white/[0.06]' : ''
-                        }`}
-                      >
-                        <div className="opacity-0 group-hover:opacity-100 transition-opacity absolute -top-20 z-30 pointer-events-none bg-surface border border-white/20 p-2.5 rounded-lg shadow-2xl text-[11px] tabular-nums whitespace-nowrap min-w-[140px]">
-                          <p className="text-white font-bold text-center border-b border-white/10 pb-1 mb-1">
-                            {monthPoint.month_name} {activeYear}
-                          </p>
-                          <div className="flex justify-between text-blue-300 gap-2">
-                            <span>Rev:</span>
-                            <span className="font-semibold">{formatCurrency(monthPoint.revenue)}</span>
-                          </div>
-                          <div className="flex justify-between text-red-300 gap-2">
-                            <span>Exp:</span>
-                            <span className="font-semibold">{formatCurrency(monthPoint.expenses)}</span>
-                          </div>
-                          <div className="flex justify-between text-emerald-300 gap-2 border-t border-white/10 pt-1 mt-1">
-                            <span>Net:</span>
-                            <span className="font-bold">{formatCurrency(monthPoint.net_income)}</span>
-                          </div>
-                        </div>
-
-                        <div className="flex items-end gap-1 sm:gap-1.5 h-full w-full justify-center px-0.5">
-                          <div
-                            style={{ height: `${revHeight}%` }}
-                            className={`w-2.5 sm:w-4 rounded-t-sm transition-all ${
-                              isSelected ? 'bg-blue-400 ring-1 ring-blue-300' : 'bg-blue-500 hover:bg-blue-400'
-                            }`}
-                            title={`Revenue: ${formatCurrency(monthPoint.revenue)}`}
-                          />
-                          <div
-                            style={{ height: `${expHeight}%` }}
-                            className={`w-2.5 sm:w-4 rounded-t-sm transition-all ${
-                              isSelected ? 'bg-red-hover ring-1 ring-red' : 'bg-red hover:bg-red-hover'
-                            }`}
-                            title={`Expenses: ${formatCurrency(monthPoint.expenses)}`}
-                          />
-                        </div>
-
-                        <span
-                          className={`text-[11px] sm:text-xs font-medium mt-2 transition-colors ${
-                            isSelected ? 'text-white font-bold' : 'text-neutral-400 group-hover:text-white'
-                          }`}
-                        >
-                          {monthPoint.month_name}
-                        </span>
-                      </div>
-                    )
-                  })}
-                </div>
+                <FinanceMonthlyChart
+                  data={annualData}
+                  activeYear={activeYear}
+                  selectedMonth={dateFilter.mode === 'month' ? dateFilter.month : null}
+                  onSelectMonth={(month) => {
+                    setDateFilter(buildMonthFilter(activeYear, month))
+                    setPaymentSkip(0)
+                  }}
+                  formatCurrency={formatCurrency}
+                />
               </div>
             )}
           </div>
@@ -649,13 +522,13 @@ export function ManageFinancePage() {
                   <TableRow className="hover:bg-transparent">
                     <TableHead>Month</TableHead>
                     <TableHead className="text-right">
-                      <span className="text-blue-300">● Revenue</span>
+                      <span className="text-emerald-300">● Revenue</span>
                     </TableHead>
                     <TableHead className="text-right">
                       <span className="text-red-300">● Expenses</span>
                     </TableHead>
                     <TableHead className="text-right">
-                      <span className="text-emerald-300">● Net Income</span>
+                      <span className="text-sky-300">● Net Income</span>
                     </TableHead>
                     <TableHead className="text-right">Margin</TableHead>
                   </TableRow>
@@ -683,7 +556,7 @@ export function ManageFinancePage() {
                               {d.month_name} {activeYear}
                             </span>
                           </TableCell>
-                          <TableCell className="!py-3 text-right font-medium text-blue-300 whitespace-nowrap">
+                          <TableCell className="!py-3 text-right font-medium text-emerald-300 whitespace-nowrap">
                             {formatCurrency(d.revenue)}
                           </TableCell>
                           <TableCell className="!py-3 text-right font-medium text-red-300 whitespace-nowrap">
@@ -714,7 +587,7 @@ export function ManageFinancePage() {
                 <TableFooter>
                   <TableRow className="hover:bg-transparent font-bold">
                     <TableCell className="text-white uppercase tracking-wider">Annual Total</TableCell>
-                    <TableCell className="text-right text-blue-300 font-extrabold whitespace-nowrap">
+                    <TableCell className="text-right text-emerald-300 font-extrabold whitespace-nowrap">
                       {formatCurrency(annualData.reduce((acc, curr) => acc + curr.revenue, 0))}
                     </TableCell>
                     <TableCell className="text-right text-red-300 font-extrabold whitespace-nowrap">

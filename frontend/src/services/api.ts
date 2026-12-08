@@ -70,6 +70,7 @@ import type {
   UserRole,
   Visit,
   VisitCreate,
+  VisitDailySummary,
 } from '@/types/auth'
 
 const LEGACY_TOKEN_STORAGE_KEY = 'dgym_access_token'
@@ -587,6 +588,13 @@ export const api = {
     return request<PaginatedResponse<Visit>>(
       `/api/visits${buildQuery({ ...params, paginated: true })}`,
     )
+  },
+
+  async getVisitsDailySummary(params?: {
+    days?: number
+    member_id?: number
+  }): Promise<VisitDailySummary> {
+    return request<VisitDailySummary>(`/api/visits/daily-summary${buildQuery(params)}`)
   },
 
   // Class Sessions

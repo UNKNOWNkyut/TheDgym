@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AnimatePresence } from 'framer-motion'
+import { gsap } from 'gsap'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import { useGSAP } from '@gsap/react'
 import {
   AnimatedTableRow,
   Table,
@@ -10,9 +13,11 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/animated-table-rows'
+import { AnimatedCounter } from '@/components/ui/AnimatedCounter'
+import { prefersReducedMotion } from '@/utils/motion'
 import { useAuth } from '@/context/AuthContext'
 import { SEO } from '@/components/ui/SEO'
-import { OverviewKpiGrid } from '@/components/manage/OverviewKpiGrid'
+import { OverviewKpiGrid, type OverviewChartMode } from '@/components/manage/OverviewKpiGrid'
 import { DashboardPeriodToolbar } from '@/components/manage/DashboardPeriodToolbar'
 import {
   getCurrentMonthFilter,
@@ -28,6 +33,8 @@ import type {
   MembershipPlan,
   MemberStats,
 } from '@/types/auth'
+
+gsap.registerPlugin(ScrollTrigger)
 
 function formatLastUpdated(date: Date): string {
   return date.toLocaleTimeString('en-PH', {
@@ -50,6 +57,10 @@ export function ManageOverviewPage() {
   const showFinancials = user?.role === 'admin'
 
   const [dateFilter, setDateFilter] = useState<DateFilterValue>(() => getCurrentMonthFilter())
+  const [defaultYear] = useState<number>(() => new Date().getFullYear())
+  const [activeChartMode, setActiveChartMode] = useState<OverviewChartMode>(() =>
+    showFinancials ? 'financial' : 'members',
+  )
   const [stats, setStats] = useState<MemberStats | null>(null)
   const [plans, setPlans] = useState<MembershipPlan[]>([])
   const [analytics, setAnalytics] = useState<AnalyticsOverview | null>(null)
@@ -60,8 +71,30 @@ export function ManageOverviewPage() {
     formatLastUpdated(new Date()),
   )
 
+  const pageRef = useRef<HTMLDivElement>(null)
   const initialFilterRef = useRef(dateFilter)
   const reqIdRef = useRef(0)
+
+  useGSAP(
+    () => {
+      if (!pageRef.current || prefersReducedMotion()) return
+      const sections = pageRef.current.querySelectorAll('.overview-section-reveal')
+      if (!sections.length) return
+      gsap.fromTo(
+        sections,
+        { opacity: 0, y: 16 },
+        {
+          opacity: 1,
+          y: 0,
+          duration: 0.48,
+          stagger: 0.05,
+          ease: 'power3.out',
+          clearProps: 'transform,opacity',
+        },
+      )
+    },
+    { scope: pageRef },
+  )
 
   useEffect(() => {
     let cancelled = false
@@ -137,59 +170,75 @@ export function ManageOverviewPage() {
   }
 
   const periodLabel = stats?.period_label || dateFilter.label
+  const selectedYear = stats?.period_year ?? dateFilter.year ?? defaultYear
+  const effectiveChartMode: OverviewChartMode =
+    !showFinancials && activeChartMode === 'financial' ? 'members' : activeChartMode
+  const isInitialLoading = loading && stats === null
+
   const profitNum = Number(stats?.profit_loss ?? 0)
+  const expensesNum = Number(stats?.monthly_expenses ?? 0)
   const secondarySummary = showFinancials
     ? [
         {
           label: 'Net Profit / Loss',
-          value: loading ? '...' : `${profitNum > 0 ? '+' : ''}${formatPhp(profitNum)}`,
+          value: profitNum,
+          format: (n: number) => `${n > 0 ? '+' : n < 0 ? '-' : ''}${formatPhp(Math.abs(n))}`,
           tone: profitNum >= 0 ? 'text-emerald-300' : 'text-red-300',
         },
         {
           label: 'Operating Expenses',
-          value: loading ? '...' : formatPhp(stats?.monthly_expenses ?? 0),
+          value: expensesNum,
+          format: (n: number) => formatPhp(n),
           tone: 'text-red-300',
         },
         {
           label: 'Renewals',
-          value: loading ? '...' : `${stats?.renewals_this_month ?? 0}`,
+          value: stats?.renewals_this_month ?? 0,
+          format: (n: number) => `${Math.round(n)}`,
           tone: 'text-white',
         },
         {
           label: 'Expiring (7d)',
-          value: loading ? '...' : `${stats?.upcoming_expirations_7d ?? 0}`,
+          value: stats?.upcoming_expirations_7d ?? 0,
+          format: (n: number) => `${Math.round(n)}`,
           tone: (stats?.upcoming_expirations_7d ?? 0) > 0 ? 'text-amber-300' : 'text-white',
         },
         {
           label: 'Expired Members',
-          value: loading ? '...' : `${stats?.expired ?? 0}`,
+          value: stats?.expired ?? 0,
+          format: (n: number) => `${Math.round(n)}`,
           tone: 'text-neutral-200',
         },
       ]
     : [
         {
           label: 'Renewals',
-          value: loading ? '...' : `${stats?.renewals_this_month ?? 0}`,
+          value: stats?.renewals_this_month ?? 0,
+          format: (n: number) => `${Math.round(n)}`,
           tone: 'text-white',
         },
         {
           label: 'Expiring (7d)',
-          value: loading ? '...' : `${stats?.upcoming_expirations_7d ?? 0}`,
+          value: stats?.upcoming_expirations_7d ?? 0,
+          format: (n: number) => `${Math.round(n)}`,
           tone: (stats?.upcoming_expirations_7d ?? 0) > 0 ? 'text-amber-300' : 'text-white',
         },
         {
           label: 'Expired Members',
-          value: loading ? '...' : `${stats?.expired ?? 0}`,
+          value: stats?.expired ?? 0,
+          format: (n: number) => `${Math.round(n)}`,
           tone: 'text-neutral-200',
         },
         {
           label: 'Inactive / Suspended',
-          value: loading ? '...' : `${(stats?.inactive ?? 0) + (stats?.suspended ?? 0)}`,
+          value: (stats?.inactive ?? 0) + (stats?.suspended ?? 0),
+          format: (n: number) => `${Math.round(n)}`,
           tone: 'text-neutral-200',
         },
         {
           label: 'Active Members',
-          value: loading ? '...' : `${stats?.active ?? 0}`,
+          value: stats?.active ?? 0,
+          format: (n: number) => `${Math.round(n)}`,
           tone: 'text-emerald-300',
         },
       ]
@@ -198,9 +247,9 @@ export function ManageOverviewPage() {
     <>
       <SEO title="Management Overview" description="The DGym admin overview panel." />
 
-      <div className="p-6 md:p-8 max-w-7xl mx-auto font-body space-y-6">
+      <div ref={pageRef} className="p-6 md:p-8 max-w-7xl mx-auto font-body space-y-6">
         {/* Top Action Header (Capitalio Hierarchy) */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-white/10">
+        <div className="overview-section-reveal flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-white/10">
           <div>
             <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">
               Overview
@@ -220,29 +269,34 @@ export function ManageOverviewPage() {
           />
         </div>
 
-        {/* 1. Top 4 Capitalio KPI Cards */}
+        {/* 1. Selectable 4 KPI Selector Cards */}
         <OverviewKpiGrid
           stats={stats}
           analytics={analytics}
           churn={churn}
-          financeTrend={financeTrend}
           loading={loading}
           showFinancials={showFinancials}
+          selectedMode={effectiveChartMode}
+          onSelectMode={setActiveChartMode}
         />
 
         {/* 2. Primary 2-Column Analytics Section */}
-        <DashboardChartsSection
-          stats={stats}
-          financeTrend={financeTrend}
-          analytics={analytics}
-          churn={churn}
-          loading={loading}
-          showFinancials={showFinancials}
-          periodLabel={periodLabel}
-        />
+        <div className="overview-section-reveal">
+          <DashboardChartsSection
+            stats={stats}
+            financeTrend={financeTrend}
+            analytics={analytics}
+            churn={churn}
+            loading={loading}
+            showFinancials={showFinancials}
+            periodLabel={periodLabel}
+            selectedMode={effectiveChartMode}
+            selectedYear={selectedYear}
+          />
+        </div>
 
         {/* 3. Compact Secondary Operations Strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        <div className="overview-section-reveal grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
           {secondarySummary.map((item) => (
             <div
               key={item.label}
@@ -252,14 +306,14 @@ export function ManageOverviewPage() {
                 {item.label}
               </span>
               <span className={`font-body text-base sm:text-lg font-bold tabular-nums mt-1 truncate ${item.tone}`}>
-                {item.value}
+                {isInitialLoading ? '...' : <AnimatedCounter value={item.value} format={item.format} />}
               </span>
             </div>
           ))}
         </div>
 
         {/* 4. Quick Links */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="overview-section-reveal grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           <Link
             to="/manage/members"
             className="group p-5 rounded-2xl border border-white/[0.08] bg-transparent hover:border-red/40 hover:bg-white/[0.03] transition-all"
@@ -350,7 +404,7 @@ export function ManageOverviewPage() {
         </div>
 
         {/* 5. Active Plans Preview */}
-        <div>
+        <div className="overview-section-reveal">
           <div className="flex items-center justify-between mb-4">
             <h2 className="font-display text-xl font-bold text-white">Active Plans</h2>
             <Link

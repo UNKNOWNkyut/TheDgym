@@ -25,6 +25,8 @@ from app.schemas.analytics import (
     AnalyticsOverviewResponse,
     DailyVisitStat,
     HourlyCheckinStat,
+    MonthlyMemberJoinStat,
+    RiskTierTrendPoint,
     ClassPopularityStat,
     ChurnOverviewResponse,
     AtRiskMemberItem,
@@ -37,12 +39,128 @@ from app.services.churn_pipeline import (
     refresh_all_predictions,
     refresh_member_churn_prediction,
 )
-from app.services.overview_kpis import build_date_buckets, period_bounds, resolve_date_range
+from app.services.membership_activation import real_member_filter_clause
+from app.services.overview_kpis import (
+    SHORT_MONTH_NAMES,
+    build_date_buckets,
+    period_bounds,
+    resolve_date_range,
+)
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Analytics & Churn"])
 
 _MANILA_TZ = timezone(timedelta(hours=8))
+
+
+def _to_manila_date(dt: datetime) -> date:
+    return _as_utc(dt).astimezone(_MANILA_TZ).date()
+
+
+def _compute_monthly_member_joins(
+    members_rows: List[tuple],
+    target_year: int,
+) -> List[MonthlyMemberJoinStat]:
+    """Compute Jan-Dec sign-ups and cumulative active counts for real members."""
+    normalized = [
+        (_to_manila_date(joined_at), status_val)
+        for _, joined_at, status_val in members_rows
+        if joined_at is not None
+    ]
+    results: List[MonthlyMemberJoinStat] = []
+    for month_idx in range(1, 13):
+        month_end = date(target_year, month_idx, monthrange(target_year, month_idx)[1])
+        joined_count = sum(
+            1
+            for j_date, _ in normalized
+            if j_date.year == target_year and j_date.month == month_idx
+        )
+        active_count = sum(
+            1
+            for j_date, status_val in normalized
+            if j_date <= month_end and status_val == MemberStatus.ACTIVE
+        )
+        results.append(
+            MonthlyMemberJoinStat(
+                month=month_idx,
+                label=SHORT_MONTH_NAMES[month_idx - 1],
+                joined_count=joined_count,
+                active_count=active_count,
+            )
+        )
+    return results
+
+
+def _compute_risk_tier_trend(
+    buckets: List[tuple],
+    members_rows: List[tuple],
+    visits_by_member: dict[int, List[date]],
+    live_prediction_counts: dict[str, int],
+    manila_today: date,
+) -> List[RiskTierTrendPoint]:
+    """Build historical Low/Medium/High churn tier counts anchored to live XGBoost predictions."""
+    normalized_members = [
+        (member_id, _to_manila_date(joined_at))
+        for member_id, joined_at, _ in members_rows
+        if joined_at is not None
+    ]
+    has_live_predictions = sum(live_prediction_counts.values()) > 0
+    results: List[RiskTierTrendPoint] = []
+
+    for b_start, b_end, lbl in buckets:
+        if b_start > manila_today:
+            continue
+        eval_date = min(b_end, manila_today)
+
+        # Anchor the bucket containing today to live XGBoost Prediction counts
+        if b_start <= manila_today <= b_end and has_live_predictions:
+            results.append(
+                RiskTierTrendPoint(
+                    date=b_start.isoformat(),
+                    label=lbl,
+                    low_risk=live_prediction_counts.get("LOW", 0),
+                    medium_risk=live_prediction_counts.get("MEDIUM", 0),
+                    high_risk=live_prediction_counts.get("HIGH", 0),
+                )
+            )
+            continue
+
+        low = 0
+        medium = 0
+        high = 0
+        cutoff_30d = eval_date - timedelta(days=30)
+
+        for member_id, joined_date in normalized_members:
+            if joined_date > eval_date:
+                continue
+            visit_dates = visits_by_member.get(member_id, [])
+            idx = bisect_right(visit_dates, eval_date)
+            days_since = (
+                (eval_date - visit_dates[idx - 1]).days
+                if idx > 0
+                else (eval_date - joined_date).days
+            )
+            visits_30 = idx - bisect_right(visit_dates, cutoff_30d)
+            tenure = (eval_date - joined_date).days
+
+            if days_since >= 14 or (tenure >= 14 and visits_30 <= 1):
+                high += 1
+            elif days_since >= 7 or visits_30 <= 3:
+                medium += 1
+            else:
+                low += 1
+
+        results.append(
+            RiskTierTrendPoint(
+                date=b_start.isoformat(),
+                label=lbl,
+                low_risk=low,
+                medium_risk=medium,
+                high_risk=high,
+            )
+        )
+
+    return results
 
 
 def _resolve_active_plan_name(memberships: Optional[List[MemberMembership]]) -> Optional[str]:
@@ -74,8 +192,8 @@ async def get_analytics_overview(
     current_user: User = Depends(require_roles([UserRole.ADMIN, UserRole.STAFF, UserRole.TRAINER])),
 ):
     has_explicit_bounds = any(v is not None for v in (start_date, end_date, year, month))
+    manila_today = datetime.now(_MANILA_TZ).date()
     if all_time and not has_explicit_bounds:
-        manila_today = datetime.now(_MANILA_TZ).date()
         visit_bounds = (
             await db.execute(select(func.min(Visit.checked_in_at), func.max(Visit.checked_in_at)))
         ).one()
@@ -249,6 +367,45 @@ async def get_analytics_overview(
         for row in class_rows
     ]
 
+    # 7. 12-month real member join stats & 3-line churn risk tier trend
+    member_rows = (
+        await db.execute(
+            select(Member.id, Member.joined_at, Member.status).where(real_member_filter_clause())
+        )
+    ).all()
+    visits_by_member: dict[int, List[date]] = {}
+    if member_rows:
+        visit_rows = (
+            await db.execute(
+                select(Visit.member_id, Visit.checked_in_at)
+                .where(
+                    Visit.member_id.in_(select(Member.id).where(real_member_filter_clause())),
+                    Visit.checked_in_at < period_end_utc,
+                )
+                .order_by(Visit.checked_in_at.asc())
+            )
+        ).all()
+        for m_id, v_time in visit_rows:
+            if v_time is not None:
+                visits_by_member.setdefault(m_id, []).append(_to_manila_date(v_time))
+
+    live_prediction_counts = dict(
+        (
+            await db.execute(
+                select(Prediction.risk_tier, func.count(Prediction.id)).group_by(Prediction.risk_tier)
+            )
+        ).all()
+    )
+    target_year = year if year is not None else e_date.year
+    monthly_member_joins = _compute_monthly_member_joins(member_rows, target_year)
+    risk_tier_trend = _compute_risk_tier_trend(
+        buckets,
+        member_rows,
+        visits_by_member,
+        live_prediction_counts,
+        manila_today,
+    )
+
     return AnalyticsOverviewResponse(
         total_visits_this_month=visits_in_period,
         attendance_growth_pct=attendance_growth,
@@ -260,6 +417,8 @@ async def get_analytics_overview(
         period_label=period_label,
         hourly_distribution=hourly_distribution,
         daily_visits=daily_visits,
+        monthly_member_joins=monthly_member_joins,
+        risk_tier_trend=risk_tier_trend,
         popular_classes=popular_classes,
     )
 

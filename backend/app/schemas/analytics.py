@@ -21,6 +21,21 @@ class DailyVisitStat(BaseModel):
     count: int
 
 
+class MonthlyMemberJoinStat(BaseModel):
+    month: int
+    label: str
+    joined_count: int
+    active_count: int
+
+
+class RiskTierTrendPoint(BaseModel):
+    date: str
+    label: str
+    low_risk: int
+    medium_risk: int
+    high_risk: int
+
+
 class AnalyticsOverviewResponse(BaseModel):
     total_visits_this_month: int
     attendance_growth_pct: float
@@ -32,6 +47,8 @@ class AnalyticsOverviewResponse(BaseModel):
     period_label: Optional[str] = None
     hourly_distribution: List[HourlyCheckinStat]
     daily_visits: List[DailyVisitStat] = []
+    monthly_member_joins: List[MonthlyMemberJoinStat] = []
+    risk_tier_trend: List[RiskTierTrendPoint] = []
     popular_classes: List[ClassPopularityStat]
 
 

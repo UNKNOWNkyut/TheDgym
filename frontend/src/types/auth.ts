@@ -323,6 +323,18 @@ export interface VisitCreate {
   notes?: string
 }
 
+export interface DailyVisitCount {
+  date: string
+  count: number
+}
+
+export interface VisitDailySummary {
+  start_date: string
+  end_date: string
+  total_visits: number
+  days: DailyVisitCount[]
+}
+
 export interface ClassEnrollment {
   id: number
   member_id: number
@@ -565,6 +577,21 @@ export interface DailyVisitStat {
   count: number
 }
 
+export interface MonthlyMemberJoinStat {
+  month: number
+  label: string
+  joined_count: number
+  active_count: number
+}
+
+export interface RiskTierTrendPoint {
+  date: string
+  label: string
+  low_risk: number
+  medium_risk: number
+  high_risk: number
+}
+
 interface ClassPopularityStat {
   name: string
   class_type: string
@@ -582,6 +609,8 @@ export interface AnalyticsOverview {
   period_label?: string | null
   hourly_distribution: HourlyCheckinStat[]
   daily_visits?: DailyVisitStat[]
+  monthly_member_joins?: MonthlyMemberJoinStat[]
+  risk_tier_trend?: RiskTierTrendPoint[]
   popular_classes: ClassPopularityStat[]
 }
 

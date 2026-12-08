@@ -42,6 +42,18 @@ class VisitResponse(BaseModel):
         from_attributes = True
 
 
+class DailyVisitCount(BaseModel):
+    date: str
+    count: int
+
+
+class VisitDailySummaryResponse(BaseModel):
+    start_date: str
+    end_date: str
+    total_visits: int
+    days: List[DailyVisitCount] = []
+
+
 # Class Session Schemas
 
 class ClassSessionCreate(BaseModel):

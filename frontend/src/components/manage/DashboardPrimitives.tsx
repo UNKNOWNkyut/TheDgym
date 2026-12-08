@@ -1,6 +1,19 @@
-import { useId, useState, type ReactNode } from 'react'
+import {
+  useId,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from 'react'
+import { gsap } from 'gsap'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import { useGSAP } from '@gsap/react'
 import { Card } from '@/components/ui/Card'
 import { Skeleton } from '@/components/ui/Skeleton'
+import { prefersReducedMotion } from '@/utils/motion'
+import { CursorTooltip, type CursorCoords } from '@/components/ui/CursorTooltip'
+
+gsap.registerPlugin(ScrollTrigger)
 
 export interface CurvePoint {
   x: number
@@ -150,40 +163,108 @@ export interface PerformancePoint {
   label: string
   primary: number
   secondary?: number
+  tertiary?: number
+}
+
+export interface TooltipSummaryRow {
+  label: string
+  value: string
+  tone?: 'emerald' | 'red' | 'amber' | 'neutral'
 }
 
 interface PerformanceAreaChartProps {
   points: PerformancePoint[]
   primaryLabel: string
   secondaryLabel?: string
+  tertiaryLabel?: string
   primaryColor?: string
   secondaryColor?: string
+  tertiaryColor?: string
+  secondaryDashed?: boolean
   formatValue: (n: number) => string
   formatCompact: (n: number) => string
+  tooltipSummary?: (pt: PerformancePoint) => TooltipSummaryRow | null
+  animateKey?: string | number
   emptyMessage?: string
   loading?: boolean
+}
+
+const SUMMARY_TONE_CLASSES: Record<'emerald' | 'red' | 'amber' | 'neutral', string> = {
+  emerald: 'text-emerald-300',
+  red: 'text-red-300',
+  amber: 'text-amber-300',
+  neutral: 'text-neutral-200',
 }
 
 export function PerformanceAreaChart({
   points,
   primaryLabel,
   secondaryLabel,
+  tertiaryLabel,
   primaryColor = '#10B981',
   secondaryColor = '#E50913',
+  tertiaryColor = '#E50913',
+  secondaryDashed = true,
   formatValue,
   formatCompact,
+  tooltipSummary,
+  animateKey,
   emptyMessage = 'No activity recorded for the selected period.',
   loading = false,
 }: PerformanceAreaChartProps) {
-  const gradId = useId().replace(/:/g, '_')
-  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null)
+  const uid = useId().replace(/:/g, '_')
+  const gradId = `area_${uid}`
+  const clipId = `clip_${uid}`
+
+  const containerRef = useRef<HTMLDivElement>(null)
+  const chartBoxRef = useRef<HTMLDivElement>(null)
+  const revealRectRef = useRef<SVGRectElement>(null)
+
+  const [hoverState, setHoverState] = useState<{
+    idx: number
+    coords: CursorCoords
+  } | null>(null)
+
+  const hasSecondary = points.some((pt) => pt.secondary !== undefined)
+  const hasTertiary = points.some((pt) => pt.tertiary !== undefined)
+  const hasAnyNonZero = points.some(
+    (pt) => pt.primary > 0 || (pt.secondary ?? 0) > 0 || (pt.tertiary ?? 0) > 0,
+  )
+
+  const vw = 680
+  const vh = 230
+  const padLeft = 50
+  const padRight = 14
+  const padTop = 16
+  const baselineY = 200
+  const plotW = vw - padLeft - padRight
+  const plotH = baselineY - padTop
+
+  useGSAP(
+    () => {
+      const rectEl = revealRectRef.current
+      if (loading || !hasAnyNonZero || points.length === 0 || !rectEl) return
+      const fullWidth = plotW + padRight
+      if (prefersReducedMotion()) {
+        gsap.set(rectEl, { attr: { width: fullWidth } })
+        return
+      }
+      gsap.fromTo(
+        rectEl,
+        { attr: { width: 0 } },
+        {
+          attr: { width: fullWidth },
+          duration: 0.74,
+          ease: 'power3.out',
+        },
+      )
+    },
+    { scope: containerRef, dependencies: [animateKey, points.length, loading, hasAnyNonZero] },
+  )
 
   if (loading) {
     return <Skeleton className="h-64 w-full rounded-xl" />
   }
-
-  const hasSecondary = points.some((pt) => pt.secondary !== undefined)
-  const hasAnyNonZero = points.some((pt) => pt.primary > 0 || (pt.secondary ?? 0) > 0)
 
   if (points.length === 0 || !hasAnyNonZero) {
     return (
@@ -203,17 +284,8 @@ export function PerformanceAreaChart({
 
   const maxVal = Math.max(
     1,
-    ...plotPoints.map((pt) => Math.max(pt.primary, pt.secondary ?? 0)),
+    ...plotPoints.map((pt) => Math.max(pt.primary, pt.secondary ?? 0, pt.tertiary ?? 0)),
   )
-
-  const vw = 680
-  const vh = 230
-  const padLeft = 50
-  const padRight = 14
-  const padTop = 16
-  const baselineY = 200
-  const plotW = vw - padLeft - padRight
-  const plotH = baselineY - padTop
 
   const toCoords = (vals: number[]): CurvePoint[] =>
     vals.map((val, idx) => ({
@@ -221,15 +293,49 @@ export function PerformanceAreaChart({
       y: baselineY - clamp(val / maxVal, 0, 1) * plotH,
     }))
 
-  const primaryCoords = toCoords(plotPoints.map((pt) => pt.primary))
-  const secondaryCoords = hasSecondary
-    ? toCoords(plotPoints.map((pt) => pt.secondary ?? 0))
-    : []
+  const seriesList = [
+    {
+      key: 'primary' as const,
+      label: primaryLabel,
+      color: primaryColor,
+      dashed: false,
+      strokeWidth: 2.25,
+      dotRadius: 4.5,
+      coords: toCoords(plotPoints.map((pt) => pt.primary)),
+      getValue: (pt: PerformancePoint) => pt.primary,
+    },
+    ...(hasSecondary && secondaryLabel
+      ? [
+          {
+            key: 'secondary' as const,
+            label: secondaryLabel,
+            color: secondaryColor,
+            dashed: secondaryDashed,
+            strokeWidth: 1.9,
+            dotRadius: 4,
+            coords: toCoords(plotPoints.map((pt) => pt.secondary ?? 0)),
+            getValue: (pt: PerformancePoint) => pt.secondary ?? 0,
+          },
+        ]
+      : []),
+    ...(hasTertiary && tertiaryLabel
+      ? [
+          {
+            key: 'tertiary' as const,
+            label: tertiaryLabel,
+            color: tertiaryColor,
+            dashed: false,
+            strokeWidth: 1.9,
+            dotRadius: 4,
+            coords: toCoords(plotPoints.map((pt) => pt.tertiary ?? 0)),
+            getValue: (pt: PerformancePoint) => pt.tertiary ?? 0,
+          },
+        ]
+      : []),
+  ]
 
-  const primaryStroke = buildSmoothCurvePath(primaryCoords, baselineY, padTop)
-  const primaryArea = buildSmoothAreaPath(primaryCoords, baselineY, padTop)
-  const secondaryStroke = hasSecondary
-    ? buildSmoothCurvePath(secondaryCoords, baselineY, padTop)
+  const primaryArea = !hasTertiary
+    ? buildSmoothAreaPath(seriesList[0].coords, baselineY, padTop)
     : ''
 
   const yTicks = [1, 0.66, 0.33, 0].map((ratio, idx) => ({
@@ -239,14 +345,15 @@ export function PerformanceAreaChart({
   }))
 
   const activeIdx =
-    hoveredIdx !== null && hoveredIdx >= 0 && hoveredIdx < plotPoints.length ? hoveredIdx : null
+    hoverState && hoverState.idx >= 0 && hoverState.idx < plotPoints.length
+      ? hoverState.idx
+      : null
   const activePoint = activeIdx !== null ? plotPoints[activeIdx] : null
-  const activeCoord = activeIdx !== null ? primaryCoords[activeIdx] : null
-  const activeSecCoord =
-    activeIdx !== null && hasSecondary ? secondaryCoords[activeIdx] : null
+  const activeX = activeIdx !== null ? seriesList[0].coords[activeIdx]?.x : undefined
+  const summaryRow = activePoint && tooltipSummary ? tooltipSummary(activePoint) : null
 
   const xTickIndices =
-    points.length <= 5
+    points.length <= 12
       ? points.map((_, idx) => idx)
       : Array.from(
           new Set([
@@ -258,48 +365,97 @@ export function PerformanceAreaChart({
           ]),
         )
 
-  const slotW = plotW / plotPoints.length
-  const tooltipLeftPct =
-    activeCoord !== null ? clamp((activeCoord.x / vw) * 100, 14, 86) : 50
+  const handleChartMouseMove = (e: MouseEvent<HTMLDivElement>) => {
+    const box = chartBoxRef.current
+    if (!box) return
+    const rect = box.getBoundingClientRect()
+    if (rect.width <= 0 || rect.height <= 0) return
+
+    const relX = e.clientX - rect.left
+    const relY = e.clientY - rect.top
+    const svgX = (relX / rect.width) * vw
+    const step = plotPoints.length > 1 ? plotW / (plotPoints.length - 1) : plotW
+    const rawIdx = plotPoints.length > 1 ? Math.round((svgX - padLeft) / step) : 0
+    const idx = clamp(rawIdx, 0, plotPoints.length - 1)
+
+    setHoverState({
+      idx,
+      coords: {
+        x: relX,
+        y: relY,
+        containerWidth: rect.width,
+        containerHeight: rect.height,
+      },
+    })
+  }
 
   return (
-    <div className="space-y-3">
-      <div className="relative h-60 w-full select-none">
-        {activePoint && (
-          <div
-            style={{ left: `${tooltipLeftPct}%` }}
-            className="pointer-events-none absolute top-1 -translate-x-1/2 z-20 rounded-xl border border-white/15 bg-surface-2/95 px-3 py-1.5 shadow-xl backdrop-blur-xs whitespace-nowrap"
-          >
-            <p className="font-body text-[10px] font-semibold uppercase tracking-wider text-neutral-400">
-              {activePoint.label}
-            </p>
-            <div className="flex items-center gap-3 font-body text-xs tabular-nums mt-0.5">
-              <span className="inline-flex items-center gap-1.5 text-white font-semibold">
-                <span className="w-2 h-2 rounded-xs" style={{ backgroundColor: primaryColor }} />
-                {primaryLabel}: {formatValue(activePoint.primary)}
-              </span>
-              {hasSecondary && activePoint.secondary !== undefined && (
-                <span className="inline-flex items-center gap-1.5 text-neutral-200">
-                  <span className="w-2 h-2 rounded-xs" style={{ backgroundColor: secondaryColor }} />
-                  {secondaryLabel}: {formatValue(activePoint.secondary)}
-                </span>
+    <div ref={containerRef} className="space-y-3">
+      <div
+        ref={chartBoxRef}
+        onMouseMove={handleChartMouseMove}
+        onMouseLeave={() => setHoverState(null)}
+        className="relative h-60 w-full select-none cursor-crosshair"
+      >
+        <CursorTooltip
+          visible={activePoint !== null && hoverState !== null}
+          coords={hoverState?.coords ?? null}
+          className="min-w-[184px]"
+        >
+          {activePoint && (
+            <div className="space-y-1.5 font-body text-xs tabular-nums">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-neutral-400">
+                {activePoint.label}
+              </p>
+              <div className="space-y-1">
+                {seriesList.map((series) => (
+                  <div key={series.key} className="flex items-center justify-between gap-4">
+                    <span className="inline-flex items-center gap-1.5 text-neutral-300">
+                      <span
+                        className="w-2 h-2 rounded-xs shrink-0"
+                        style={{ backgroundColor: series.color }}
+                      />
+                      <span>{series.label}</span>
+                    </span>
+                    <span className="font-semibold text-white">
+                      {formatValue(series.getValue(activePoint))}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              {summaryRow && (
+                <div className="flex items-center justify-between gap-4 pt-1.5 mt-1 border-t border-white/10">
+                  <span className="text-neutral-400">{summaryRow.label}</span>
+                  <span className={`font-bold ${SUMMARY_TONE_CLASSES[summaryRow.tone ?? 'neutral']}`}>
+                    {summaryRow.value}
+                  </span>
+                </div>
               )}
             </div>
-          </div>
-        )}
+          )}
+        </CursorTooltip>
 
         <svg
           viewBox={`0 0 ${vw} ${vh}`}
           className="w-full h-full overflow-visible"
           preserveAspectRatio="none"
           role="img"
-          aria-label={`${primaryLabel}${secondaryLabel ? ` and ${secondaryLabel}` : ''} performance chart`}
+          aria-label={`${seriesList.map((s) => s.label).join(', ')} performance chart`}
         >
           <defs>
             <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor={primaryColor} stopOpacity="0.26" />
               <stop offset="100%" stopColor={primaryColor} stopOpacity="0.0" />
             </linearGradient>
+            <clipPath id={clipId}>
+              <rect
+                ref={revealRectRef}
+                x={padLeft}
+                y={0}
+                width={plotW + padRight}
+                height={vh}
+              />
+            </clipPath>
           </defs>
 
           {/* Horizontal Y-Axis Gridlines & Labels */}
@@ -326,82 +482,57 @@ export function PerformanceAreaChart({
             </g>
           ))}
 
-          {/* Area & Curves */}
-          <path d={primaryArea} fill={`url(#${gradId})`} />
-          {hasSecondary && secondaryStroke && (
-            <path
-              d={secondaryStroke}
-              fill="none"
-              stroke={secondaryColor}
-              strokeWidth="1.75"
-              strokeDasharray="5 4"
-              strokeLinecap="round"
-            />
-          )}
-          <path
-            d={primaryStroke}
-            fill="none"
-            stroke={primaryColor}
-            strokeWidth="2.25"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
+          {/* Left-to-right animated Area & Curves */}
+          <g clipPath={`url(#${clipId})`}>
+            {primaryArea && <path d={primaryArea} fill={`url(#${gradId})`} />}
+            {[...seriesList].reverse().map((series) => (
+              <path
+                key={series.key}
+                d={buildSmoothCurvePath(series.coords, baselineY, padTop)}
+                fill="none"
+                stroke={series.color}
+                strokeWidth={series.strokeWidth}
+                strokeDasharray={series.dashed ? '5 4' : undefined}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            ))}
+          </g>
 
           {/* Active Crosshair & Dots */}
-          {activeCoord && (
-            <g>
+          {activeIdx !== null && activeX !== undefined && (
+            <g className="pointer-events-none">
               <line
-                x1={activeCoord.x}
+                x1={activeX}
                 y1={padTop}
-                x2={activeCoord.x}
+                x2={activeX}
                 y2={baselineY}
                 stroke="var(--portal-chart-crosshair)"
                 strokeDasharray="3 3"
               />
-              {activeSecCoord && (
-                <circle
-                  cx={activeSecCoord.x}
-                  cy={activeSecCoord.y}
-                  r="4"
-                  fill={secondaryColor}
-                  stroke="var(--portal-chart-dot-stroke)"
-                  strokeWidth="1.5"
-                />
-              )}
-              <circle
-                cx={activeCoord.x}
-                cy={activeCoord.y}
-                r="4.5"
-                fill={primaryColor}
-                stroke="var(--portal-chart-dot-stroke)"
-                strokeWidth="2"
-              />
+              {seriesList.map((series) => {
+                const coord = series.coords[activeIdx]
+                if (!coord) return null
+                return (
+                  <circle
+                    key={series.key}
+                    cx={coord.x}
+                    cy={coord.y}
+                    r={series.dotRadius}
+                    fill={series.color}
+                    stroke="var(--portal-chart-dot-stroke)"
+                    strokeWidth="1.75"
+                  />
+                )
+              })}
             </g>
           )}
-
-          {/* Hover Hit Targets */}
-          {plotPoints.map((pt, idx) => {
-            const x = primaryCoords[idx].x - slotW / 2
-            return (
-              <rect
-                key={`${pt.label}-${idx}`}
-                x={Math.max(padLeft, x)}
-                y={padTop}
-                width={slotW}
-                height={plotH}
-                fill="transparent"
-                className="cursor-pointer"
-                onMouseEnter={() => setHoveredIdx(idx)}
-                onMouseLeave={() => setHoveredIdx(null)}
-              />
-            )
-          })}
         </svg>
       </div>
 
       {/* X-Axis Labels + Series Legend */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 border-t border-white/8">
-        <div className="flex items-center justify-between flex-1 gap-2 font-body text-[11px] text-neutral-400 tabular-nums">
+        <div className="flex items-center justify-between flex-1 gap-1.5 font-body text-[10px] sm:text-[11px] text-neutral-400 tabular-nums">
           {xTickIndices.map((idx) => (
             <span key={`${points[idx]?.label}-${idx}`} className="truncate">
               {points[idx]?.label}
@@ -409,17 +540,13 @@ export function PerformanceAreaChart({
           ))}
         </div>
 
-        <div className="flex items-center gap-4 shrink-0 font-body text-xs text-neutral-300">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-xs" style={{ backgroundColor: primaryColor }} />
-            <span>{primaryLabel}</span>
-          </span>
-          {hasSecondary && secondaryLabel && (
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-xs" style={{ backgroundColor: secondaryColor }} />
-              <span>{secondaryLabel}</span>
+        <div className="flex items-center flex-wrap gap-3.5 shrink-0 font-body text-xs text-neutral-300">
+          {seriesList.map((series) => (
+            <span key={series.key} className="inline-flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-xs" style={{ backgroundColor: series.color }} />
+              <span>{series.label}</span>
             </span>
-          )}
+          ))}
         </div>
       </div>
     </div>
@@ -473,6 +600,11 @@ export function AllocationDonutCard({
   emptyMessage = 'No breakdown data recorded yet.',
   footerContent,
 }: AllocationDonutCardProps) {
+  const cardRef = useRef<HTMLDivElement>(null)
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null)
+  const [pinnedIdx, setPinnedIdx] = useState<number | null>(null)
+  const [cursor, setCursor] = useState<CursorCoords | null>(null)
+
   const totalNumeric = segments.reduce((sum, seg) => sum + Math.max(0, seg.numericValue), 0)
   const radius = 56
   const circumference = 2 * Math.PI * radius
@@ -487,128 +619,258 @@ export function AllocationDonutCard({
     return acc
   }, [])
 
-  return (
-    <Card transparent className="h-full flex flex-col justify-between gap-4 p-5">
-      <div className="space-y-3">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <h3 className="font-body text-sm font-semibold text-white truncate">{title}</h3>
-            {subtitle && (
-              <p className="font-body text-xs text-neutral-400 mt-0.5 truncate">{subtitle}</p>
-            )}
-          </div>
-          {statusBadge && (
-            <span
-              className={`shrink-0 px-2.5 py-0.5 rounded-full border font-body text-[11px] font-semibold ${BADGE_TONE_CLASSES[statusBadge.tone]}`}
-            >
-              {statusBadge.label}
-            </span>
-          )}
-        </div>
+  const safePinned = pinnedIdx !== null && pinnedIdx < segments.length ? pinnedIdx : null
+  const activeIdx =
+    hoveredIdx !== null && hoveredIdx < segments.length ? hoveredIdx : safePinned
+  const activeSeg = activeIdx !== null ? segments[activeIdx] ?? null : null
+  const hoveredSeg =
+    hoveredIdx !== null && hoveredIdx < segments.length ? segments[hoveredIdx] ?? null : null
 
-        {tabs && tabs.length > 0 && onTabChange && (
-          <div className="inline-flex items-center p-1 rounded-xl bg-transparent border border-white/[0.08] w-full">
-            {tabs.map((tab) => {
-              const active = tab.id === activeTab
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => onTabChange(tab.id)}
-                  className={`flex-1 px-2.5 py-1 rounded-lg font-body text-[11px] font-semibold transition-colors cursor-pointer ${
-                    active
-                      ? 'bg-white/12 text-white'
-                      : 'text-neutral-400 hover:text-neutral-200'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              )
-            })}
+  useGSAP(
+    () => {
+      if (loading || footerContent || totalNumeric <= 0 || !cardRef.current) return
+      const circles = cardRef.current.querySelectorAll<SVGCircleElement>('.donut-arc-segment')
+      if (!circles.length || prefersReducedMotion()) return
+
+      circles.forEach((circle) => {
+        const targetDash = circle.getAttribute('data-target-dash') || `0 ${circumference}`
+        gsap.fromTo(
+          circle,
+          { attr: { 'stroke-dasharray': `0 ${circumference}` } },
+          {
+            attr: { 'stroke-dasharray': targetDash },
+            duration: 0.76,
+            ease: 'power3.out',
+          },
+        )
+      })
+    },
+    { scope: cardRef, dependencies: [activeTab, totalNumeric, loading, Boolean(footerContent)] },
+  )
+
+  const handleCardMouseMove = (e: MouseEvent<HTMLDivElement>) => {
+    if (!cardRef.current) return
+    const rect = cardRef.current.getBoundingClientRect()
+    if (rect.width <= 0 || rect.height <= 0) return
+    setCursor({
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top,
+      containerWidth: rect.width,
+      containerHeight: rect.height,
+    })
+  }
+
+  const handleCardMouseLeave = () => {
+    setHoveredIdx(null)
+    setCursor(null)
+  }
+
+  return (
+    <div
+      ref={cardRef}
+      onMouseMove={handleCardMouseMove}
+      onMouseLeave={handleCardMouseLeave}
+      className="relative h-full"
+    >
+      <CursorTooltip
+        visible={!footerContent && hoveredSeg !== null && cursor !== null}
+        coords={cursor}
+        className="min-w-[176px]"
+      >
+        {hoveredSeg && (
+          <div className="space-y-1 font-body text-xs tabular-nums">
+            <div className="flex items-center justify-between gap-3">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-white">
+                <span
+                  className="w-2.5 h-2.5 rounded-xs shrink-0"
+                  style={{ backgroundColor: hoveredSeg.color }}
+                />
+                <span>{hoveredSeg.label}</span>
+              </span>
+              <span className="text-[11px] font-semibold text-neutral-400">
+                {hoveredSeg.pct}%
+              </span>
+            </div>
+            <p className="text-sm font-bold text-white">{hoveredSeg.displayValue}</p>
+            <p className="text-[10px] text-neutral-400">
+              {safePinned === hoveredIdx ? 'Pinned · click to unpin' : 'Click slice or row to pin'}
+            </p>
           </div>
         )}
-      </div>
+      </CursorTooltip>
 
-      {loading ? (
-        <Skeleton className="h-56 w-full rounded-xl" />
-      ) : footerContent ? (
-        <div className="flex-1 flex flex-col justify-between">{footerContent}</div>
-      ) : (
-        <div className="flex-1 flex flex-col justify-between gap-5">
-          {/* Ring Donut */}
-          <div className="relative w-40 h-40 mx-auto flex items-center justify-center">
-            <svg
-              viewBox="0 0 144 144"
-              className="w-full h-full -rotate-90"
-              role="img"
-              aria-label={`${title} donut chart`}
-            >
-              <circle
-                cx="72"
-                cy="72"
-                r={radius}
-                fill="none"
-                stroke="var(--portal-donut-track)"
-                strokeWidth="14"
-              />
-              {totalNumeric > 0 &&
-                segments.map((seg, idx) => {
-                  const len = arcOffsets[idx]?.length ?? 0
-                  if (len <= 0) return null
-                  const drawLen = Math.max(0, len - gapPx)
-                  return (
-                    <circle
-                      key={seg.label}
-                      cx="72"
-                      cy="72"
-                      r={radius}
-                      fill="none"
-                      stroke={seg.color}
-                      strokeWidth="14"
-                      strokeDasharray={`${drawLen} ${circumference}`}
-                      strokeDashoffset={-(arcOffsets[idx]?.offset ?? 0)}
-                    />
-                  )
-                })}
-            </svg>
-            <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-4">
-              <span className="font-body text-xl font-bold text-white tabular-nums truncate max-w-full">
-                {centerValue}
-              </span>
-              <span className="font-body text-[11px] text-neutral-400 truncate max-w-full">
-                {centerLabel}
-              </span>
+      <Card transparent className="h-full flex flex-col justify-between gap-4 p-5">
+        <div className="space-y-3">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <h3 className="font-body text-sm font-semibold text-white truncate">{title}</h3>
+              {subtitle && (
+                <p className="font-body text-xs text-neutral-400 mt-0.5 truncate">{subtitle}</p>
+              )}
             </div>
+            {statusBadge && (
+              <span
+                className={`shrink-0 px-2.5 py-0.5 rounded-full border font-body text-[11px] font-semibold ${BADGE_TONE_CLASSES[statusBadge.tone]}`}
+              >
+                {statusBadge.label}
+              </span>
+            )}
           </div>
 
-          {/* Itemized Legend */}
-          {segments.length === 0 ? (
-            <p className="text-center font-body text-xs text-neutral-400 py-2">{emptyMessage}</p>
-          ) : (
-            <div className="space-y-2.5 pt-2 border-t border-white/8">
-              {segments.map((seg) => (
-                <div
-                  key={seg.label}
-                  className="flex items-center justify-between gap-3 font-body text-xs"
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span
-                      className="w-2.5 h-2.5 rounded-xs shrink-0"
-                      style={{ backgroundColor: seg.color }}
-                      aria-hidden="true"
-                    />
-                    <span className="text-neutral-300 truncate">{seg.label}</span>
-                  </div>
-                  <div className="flex items-center gap-3 shrink-0 tabular-nums">
-                    <span className="font-semibold text-white">{seg.displayValue}</span>
-                    <span className="text-neutral-400 w-9 text-right">{seg.pct}%</span>
-                  </div>
-                </div>
-              ))}
+          {tabs && tabs.length > 0 && onTabChange && (
+            <div className="inline-flex items-center p-1 rounded-xl bg-transparent border border-white/[0.08] w-full">
+              {tabs.map((tab) => {
+                const active = tab.id === activeTab
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => {
+                      setPinnedIdx(null)
+                      setHoveredIdx(null)
+                      onTabChange(tab.id)
+                    }}
+                    className={`flex-1 px-2.5 py-1 rounded-lg font-body text-[11px] font-semibold transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-white/12 text-white'
+                        : 'text-neutral-400 hover:text-neutral-200'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                )
+              })}
             </div>
           )}
         </div>
-      )}
-    </Card>
+
+        {loading ? (
+          <Skeleton className="h-56 w-full rounded-xl" />
+        ) : footerContent ? (
+          <div className="flex-1 flex flex-col justify-between">{footerContent}</div>
+        ) : (
+          <div className="flex-1 flex flex-col justify-between gap-5">
+            {/* Ring Donut */}
+            <div className="relative w-40 h-40 mx-auto flex items-center justify-center">
+              <svg
+                viewBox="0 0 144 144"
+                className="w-full h-full -rotate-90 overflow-visible"
+                role="img"
+                aria-label={`${title} donut chart`}
+              >
+                <circle
+                  cx="72"
+                  cy="72"
+                  r={radius}
+                  fill="none"
+                  stroke="var(--portal-donut-track)"
+                  strokeWidth="14"
+                />
+                {totalNumeric > 0 &&
+                  segments.map((seg, idx) => {
+                    const len = arcOffsets[idx]?.length ?? 0
+                    if (len <= 0) return null
+                    const drawLen = Math.max(0, len - gapPx)
+                    const dashTarget = `${drawLen} ${circumference}`
+                    const isFocused = activeIdx === idx
+                    const sliceOpacity = activeIdx === null ? 1 : isFocused ? 1 : 0.26
+
+                    return (
+                      <circle
+                        key={seg.label}
+                        cx="72"
+                        cy="72"
+                        r={radius}
+                        fill="none"
+                        stroke={seg.color}
+                        strokeWidth={isFocused ? 17 : 14}
+                        strokeDasharray={dashTarget}
+                        strokeDashoffset={-(arcOffsets[idx]?.offset ?? 0)}
+                        data-target-dash={dashTarget}
+                        opacity={sliceOpacity}
+                        tabIndex={0}
+                        role="button"
+                        aria-pressed={safePinned === idx}
+                        aria-label={`${seg.label}: ${seg.displayValue} (${seg.pct}%)`}
+                        onMouseEnter={() => setHoveredIdx(idx)}
+                        onMouseLeave={() => setHoveredIdx((prev) => (prev === idx ? null : prev))}
+                        onClick={() => setPinnedIdx((prev) => (prev === idx ? null : idx))}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault()
+                            setPinnedIdx((prev) => (prev === idx ? null : idx))
+                          }
+                        }}
+                        className="donut-arc-segment cursor-pointer transition-[opacity,stroke-width] duration-200 focus:outline-none"
+                      />
+                    )
+                  })}
+              </svg>
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-4">
+                <span className="font-body text-xl font-bold text-white tabular-nums truncate max-w-full transition-colors">
+                  {activeSeg ? activeSeg.displayValue : centerValue}
+                </span>
+                <span className="font-body text-[11px] text-neutral-400 truncate max-w-full">
+                  {activeSeg ? activeSeg.label : centerLabel}
+                </span>
+                {activeSeg && (
+                  <span className="font-body text-[10px] font-semibold text-neutral-300 tabular-nums mt-0.5">
+                    {activeSeg.pct}% share
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* Interactive Itemized Legend */}
+            {segments.length === 0 ? (
+              <p className="text-center font-body text-xs text-neutral-400 py-2">{emptyMessage}</p>
+            ) : (
+              <div className="space-y-1 pt-2 border-t border-white/8">
+                {segments.map((seg, idx) => {
+                  const isFocused = activeIdx === idx
+                  const rowDimmed = activeIdx !== null && !isFocused
+                  return (
+                    <button
+                      key={seg.label}
+                      type="button"
+                      aria-pressed={safePinned === idx}
+                      onMouseEnter={() => setHoveredIdx(idx)}
+                      onMouseLeave={() => setHoveredIdx((prev) => (prev === idx ? null : prev))}
+                      onClick={() => setPinnedIdx((prev) => (prev === idx ? null : idx))}
+                      className={`w-full flex items-center justify-between gap-3 rounded-lg px-2 py-1.5 text-left font-body text-xs transition-all cursor-pointer ${
+                        isFocused
+                          ? 'bg-white/[0.08] ring-1 ring-white/15'
+                          : rowDimmed
+                            ? 'opacity-45 hover:opacity-80'
+                            : 'hover:bg-white/[0.04]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className="w-2.5 h-2.5 rounded-xs shrink-0"
+                          style={{ backgroundColor: seg.color }}
+                          aria-hidden="true"
+                        />
+                        <span
+                          className={`truncate ${
+                            isFocused ? 'text-white font-semibold' : 'text-neutral-300'
+                          }`}
+                        >
+                          {seg.label}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-3 shrink-0 tabular-nums">
+                        <span className="font-semibold text-white">{seg.displayValue}</span>
+                        <span className="text-neutral-400 w-9 text-right">{seg.pct}%</span>
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        )}
+      </Card>
+    </div>
   )
 }

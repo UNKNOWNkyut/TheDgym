@@ -1,8 +1,16 @@
+import { useRef } from 'react';
 import { Link } from 'react-router-dom';
+import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { useGSAP } from '@gsap/react';
 import { CheckCircle2, Clock, Lock, ShieldAlert } from 'lucide-react';
+import { AnimatedCounter } from '@/components/ui/AnimatedCounter';
+import { prefersReducedMotion } from '@/utils/motion';
 import { OFFICIAL_GROUP_CLASSES } from '@/constants/coaches';
 import { GYM_INFO } from '@/constants/gymInfo';
 import { PUBLIC_PLANS } from '@/constants/plans';
+
+gsap.registerPlugin(ScrollTrigger);
 
 interface InactiveMemberPortalViewProps {
   activationStepsCompleted: number;
@@ -17,11 +25,34 @@ export function InactiveMemberPortalView({
   email,
   onSelectPlan,
 }: InactiveMemberPortalViewProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useGSAP(
+    () => {
+      if (!containerRef.current || prefersReducedMotion()) return;
+      const items = containerRef.current.querySelectorAll('.inactive-reveal');
+      if (!items.length) return;
+      gsap.fromTo(
+        items,
+        { opacity: 0, y: 16 },
+        {
+          opacity: 1,
+          y: 0,
+          duration: 0.48,
+          stagger: 0.045,
+          ease: 'power3.out',
+          clearProps: 'transform,opacity',
+        },
+      );
+    },
+    { scope: containerRef },
+  );
+
   return (
-    <div className="space-y-8 animate-fade-in">
+    <div ref={containerRef} className="space-y-8">
       {/* Membership Activation Steps & Status Notice */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 rounded-2xl border border-white/[0.08] bg-transparent p-6 space-y-4">
+        <div className="inactive-reveal lg:col-span-2 rounded-2xl border border-white/[0.08] bg-transparent p-6 space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-white/10">
             <div>
               <h2 className="text-base font-bold uppercase tracking-tight text-white">
@@ -31,8 +62,8 @@ export function InactiveMemberPortalView({
                 Follow these 3 steps to activate your pass and unlock bookings
               </p>
             </div>
-            <span className="text-xs text-amber-400 font-bold">
-              {activationStepsCompleted} of 3 Done
+            <span className="text-xs text-amber-400 font-bold tabular-nums">
+              <AnimatedCounter value={activationStepsCompleted} /> of 3 Done
             </span>
           </div>
 
@@ -107,7 +138,7 @@ export function InactiveMemberPortalView({
         </div>
 
         {/* Status Notice Card */}
-        <div className="rounded-2xl border border-amber-500/30 bg-gradient-to-b from-amber-500/10 to-transparent p-6 space-y-4 flex flex-col justify-between">
+        <div className="inactive-reveal rounded-2xl border border-amber-500/30 bg-gradient-to-b from-amber-500/10 to-transparent p-6 space-y-4 flex flex-col justify-between">
           <div>
             <div className="flex items-center gap-2 text-amber-400 text-xs font-bold uppercase tracking-wider mb-2">
               <ShieldAlert className="w-4 h-4" />
@@ -148,7 +179,7 @@ export function InactiveMemberPortalView({
           {PUBLIC_PLANS.map((plan) => (
             <div
               key={plan.slug}
-              className={`rounded-2xl border p-6 flex flex-col justify-between space-y-5 transition-all ${
+              className={`inactive-reveal rounded-2xl border p-6 flex flex-col justify-between space-y-5 transition-all ${
                 plan.highlight
                   ? 'border-red/40 bg-gradient-to-b from-red/[0.08] to-transparent'
                   : 'border-white/[0.08] bg-transparent hover:border-white/20'
@@ -189,7 +220,7 @@ export function InactiveMemberPortalView({
       </div>
 
       {/* Locked Group Conditioning Preview (Official Schedule) */}
-      <div className="rounded-2xl border border-white/[0.08] bg-transparent p-6 space-y-4">
+      <div className="inactive-reveal rounded-2xl border border-white/[0.08] bg-transparent p-6 space-y-4">
         <div className="flex items-center justify-between pb-3 border-b border-white/10">
           <div className="flex items-center gap-2">
             <Lock className="w-4 h-4 text-white/50" />

@@ -1,6 +1,6 @@
 import logging
-from datetime import date, datetime, timezone
-from typing import List, Optional, Union
+from datetime import date, datetime, timedelta, timezone
+from typing import Dict, List, Optional, Union
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import select, desc
 from sqlalchemy.exc import IntegrityError
@@ -14,7 +14,13 @@ from app.models.user import User, UserRole
 from app.models.member import Member, MemberStatus
 from app.models.member_membership import MemberMembership, MembershipStatus
 from app.models.visit import Visit
-from app.schemas.training_and_visits import VisitCreate, VisitCheckOut, VisitResponse
+from app.schemas.training_and_visits import (
+    DailyVisitCount,
+    VisitCheckOut,
+    VisitCreate,
+    VisitDailySummaryResponse,
+    VisitResponse,
+)
 from app.services.access_service import live_feed_manager
 from app.services.audit import record_audit_log
 from app.services.overview_kpis import resolve_date_range
@@ -314,6 +320,60 @@ async def list_visits(
         else page.items
     )
     return read_page_cache.set(cache_key, response_payload)
+
+
+def _aggregate_daily_visits(
+    checked_in_times: List[datetime],
+    start_date: date,
+    end_date: date,
+) -> List[DailyVisitCount]:
+    """Bucket UTC check-in timestamps by Asia/Manila local calendar date within [start_date, end_date]."""
+    counts: Dict[str, int] = {}
+    for dt in checked_in_times:
+        if dt is None:
+            continue
+        local_day = to_ph_time(_ensure_utc(dt)).date()
+        if start_date <= local_day <= end_date:
+            key = local_day.isoformat()
+            counts[key] = counts.get(key, 0) + 1
+    return [DailyVisitCount(date=day_iso, count=counts[day_iso]) for day_iso in sorted(counts.keys())]
+
+
+@router.get("/daily-summary", response_model=VisitDailySummaryResponse)
+async def get_visits_daily_summary(
+    days: int = Query(365, ge=7, le=730),
+    member_id: Optional[int] = Query(None, ge=1),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_roles([UserRole.ADMIN, UserRole.STAFF, UserRole.TRAINER])),
+):
+    """Aggregate real daily check-in counts for 365-day skyline or individual member activity."""
+    if current_user.role == UserRole.TRAINER and member_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Trainers may only query daily visit summaries for a specific member.",
+        )
+
+    end_date = to_ph_time(datetime.now(timezone.utc)).date()
+    start_date = end_date - timedelta(days=days - 1)
+    resolved = resolve_date_range(start_date=start_date, end_date=end_date)
+    assert resolved is not None
+    _, _, start_utc, end_utc, _ = resolved
+
+    stmt = select(Visit.checked_in_at).where(
+        Visit.checked_in_at >= start_utc,
+        Visit.checked_in_at < end_utc,
+    )
+    if member_id is not None:
+        stmt = stmt.where(Visit.member_id == member_id)
+
+    checked_in_times = (await db.execute(stmt)).scalars().all()
+    daily = _aggregate_daily_visits(checked_in_times, start_date, end_date)
+    return VisitDailySummaryResponse(
+        start_date=start_date.isoformat(),
+        end_date=end_date.isoformat(),
+        total_visits=sum(item.count for item in daily),
+        days=daily,
+    )
 
 
 @router.get("/member/{member_id}", response_model=List[VisitResponse])

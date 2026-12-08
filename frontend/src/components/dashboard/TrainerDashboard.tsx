@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { useGSAP } from '@gsap/react';
 import {
   ArrowUpRight,
   Calendar,
@@ -28,6 +31,8 @@ import {
   toDateQueryParams,
   type DateFilterValue,
 } from '@/components/manage/dateFilterUtils';
+import { AnimatedCounter } from '@/components/ui/AnimatedCounter';
+import { prefersReducedMotion } from '@/utils/motion';
 import { useAuth } from '@/context/AuthContext';
 import { CLASS_TYPE_LABELS } from '@/constants/coaches';
 import { api } from '@/services/api';
@@ -41,6 +46,8 @@ import type {
   PTSessionStatus,
   TrainerIncomeSummary,
 } from '@/types/auth';
+
+gsap.registerPlugin(ScrollTrigger);
 
 const ACTIVE_PT_STATUSES = new Set<PTSessionStatus>(['confirmed', 'scheduled']);
 
@@ -518,12 +525,49 @@ export function TrainerDashboard() {
     .map((m) => Math.round(m.churn_probability * 100));
 
   const coachDisplayName = user?.full_name || 'Coach';
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useGSAP(
+    () => {
+      if (!hasLoaded || !containerRef.current || prefersReducedMotion()) return;
+      const blocks = containerRef.current.querySelectorAll('.trainer-reveal');
+      if (blocks.length) {
+        gsap.fromTo(
+          blocks,
+          { opacity: 0, y: 16 },
+          {
+            opacity: 1,
+            y: 0,
+            duration: 0.48,
+            stagger: 0.045,
+            ease: 'power3.out',
+            clearProps: 'transform,opacity',
+          },
+        );
+      }
+      const bars = containerRef.current.querySelectorAll('.trainer-pipeline-bar');
+      if (bars.length) {
+        gsap.fromTo(
+          bars,
+          { scaleY: 0, transformOrigin: '50% 100%' },
+          {
+            scaleY: 1,
+            duration: 0.46,
+            stagger: 0.034,
+            ease: 'power3.out',
+            clearProps: 'transform',
+          },
+        );
+      }
+    },
+    { scope: containerRef, dependencies: [hasLoaded] },
+  );
 
   return (
-    <div className="min-h-screen bg-background text-white p-4 sm:p-6 lg:p-8 font-body">
+    <div ref={containerRef} className="min-h-screen bg-background text-white p-4 sm:p-6 lg:p-8 font-body">
       <div className="max-w-7xl mx-auto space-y-6">
         {/* Top Action Header (Capitalio Hierarchy) */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-white/10">
+        <div className="trainer-reveal flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-white/10">
           <div>
             <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">
               Trainer Overview
@@ -591,7 +635,7 @@ export function TrainerDashboard() {
         {/* 1. TOP 4 CAPITALIO-STYLE KPI CARDS */}
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
           {/* Card 1: PT Income / Earnings */}
-          <div className="rounded-2xl border border-white/[0.08] bg-transparent hover:border-white/20 p-5 flex flex-col justify-between min-w-0 gap-4 transition-colors">
+          <div className="trainer-reveal rounded-2xl border border-white/[0.08] bg-transparent hover:border-white/20 p-5 flex flex-col justify-between min-w-0 gap-4 transition-colors">
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-body text-xs font-medium text-neutral-400">
@@ -603,11 +647,16 @@ export function TrainerDashboard() {
               </div>
               <div className="flex flex-wrap items-baseline gap-2 min-w-0">
                 <p className="font-body text-2xl font-bold tracking-tight text-white tabular-nums truncate">
-                  {incomeError && !trainerIncome
-                    ? 'Unavailable'
-                    : isLoading || incomeLoading
-                      ? '...'
-                      : formatPhpCurrency(periodIncomeNum)}
+                  {incomeError && !trainerIncome ? (
+                    'Unavailable'
+                  ) : (isLoading || incomeLoading) && !trainerIncome ? (
+                    '...'
+                  ) : (
+                    <AnimatedCounter
+                      value={periodIncomeNum}
+                      format={(n) => formatPhpCurrency(n)}
+                    />
+                  )}
                 </p>
                 <span className="font-body text-xs font-medium text-emerald-400 tabular-nums">
                   {paidBookingsCount} paid
@@ -626,7 +675,7 @@ export function TrainerDashboard() {
           </div>
 
           {/* Card 2: Active PT Pipeline */}
-          <div className="rounded-2xl border border-white/[0.08] bg-transparent hover:border-white/20 p-5 flex flex-col justify-between min-w-0 gap-4 transition-colors">
+          <div className="trainer-reveal rounded-2xl border border-white/[0.08] bg-transparent hover:border-white/20 p-5 flex flex-col justify-between min-w-0 gap-4 transition-colors">
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-body text-xs font-medium text-neutral-400">
@@ -638,7 +687,13 @@ export function TrainerDashboard() {
               </div>
               <div className="flex flex-wrap items-baseline gap-2 min-w-0">
                 <p className="font-body text-2xl font-bold tracking-tight text-white tabular-nums">
-                  {isLoading ? '...' : `${activePtCount} Active`}
+                  {!hasLoaded ? (
+                    '...'
+                  ) : (
+                    <>
+                      <AnimatedCounter value={activePtCount} /> Active
+                    </>
+                  )}
                 </p>
                 <span className="font-body text-xs font-medium text-amber-300 tabular-nums">
                   {pendingRequests.length} pending
@@ -671,7 +726,7 @@ export function TrainerDashboard() {
                     >
                       <div
                         style={{ height: `${pct}%` }}
-                        className={`w-full rounded-xs ${bar.active ? 'bg-red' : 'bg-white/12'}`}
+                        className={`trainer-pipeline-bar w-full rounded-xs ${bar.active ? 'bg-red' : 'bg-white/12'}`}
                       />
                     </div>
                   );
@@ -681,7 +736,7 @@ export function TrainerDashboard() {
           </div>
 
           {/* Card 3: Completed PT Volume */}
-          <div className="rounded-2xl border border-white/[0.08] bg-transparent hover:border-white/20 p-5 flex flex-col justify-between min-w-0 gap-4 transition-colors">
+          <div className="trainer-reveal rounded-2xl border border-white/[0.08] bg-transparent hover:border-white/20 p-5 flex flex-col justify-between min-w-0 gap-4 transition-colors">
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-body text-xs font-medium text-neutral-400">
@@ -693,7 +748,13 @@ export function TrainerDashboard() {
               </div>
               <div className="flex flex-wrap items-baseline gap-2 min-w-0">
                 <p className="font-body text-2xl font-bold tracking-tight text-white tabular-nums">
-                  {isLoading ? '...' : `${completedSessions.length} Completed`}
+                  {!hasLoaded ? (
+                    '...'
+                  ) : (
+                    <>
+                      <AnimatedCounter value={completedSessions.length} /> Completed
+                    </>
+                  )}
                 </p>
                 <span className="font-body text-xs text-neutral-400 tabular-nums">
                   {completedHoursLabel}
@@ -733,7 +794,7 @@ export function TrainerDashboard() {
           </div>
 
           {/* Card 4: Retention Flags */}
-          <div className="rounded-2xl border border-white/[0.08] bg-transparent hover:border-white/20 p-5 flex flex-col justify-between min-w-0 gap-4 transition-colors">
+          <div className="trainer-reveal rounded-2xl border border-white/[0.08] bg-transparent hover:border-white/20 p-5 flex flex-col justify-between min-w-0 gap-4 transition-colors">
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-body text-xs font-medium text-neutral-400">
@@ -745,7 +806,15 @@ export function TrainerDashboard() {
               </div>
               <div className="flex flex-wrap items-baseline gap-2 min-w-0">
                 <p className="font-body text-2xl font-bold tracking-tight text-white tabular-nums">
-                  {churnError ? 'Unavailable' : isLoading ? '...' : `${atRiskMembers.length} Flagged`}
+                  {churnError ? (
+                    'Unavailable'
+                  ) : !hasLoaded ? (
+                    '...'
+                  ) : (
+                    <>
+                      <AnimatedCounter value={atRiskMembers.length} /> Flagged
+                    </>
+                  )}
                 </p>
                 <span className="font-body text-xs font-medium text-amber-300 tabular-nums">
                   {highRiskCount} high risk
@@ -766,7 +835,7 @@ export function TrainerDashboard() {
         {/* 2. PRIMARY 2-COLUMN CAPITALIO ANALYTICS ROW */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
           {/* Left (~67% / 8 cols): PT Earnings Performance Area Chart */}
-          <div className="lg:col-span-8 rounded-2xl border border-white/[0.08] bg-transparent p-5 flex flex-col justify-between gap-4">
+          <div className="trainer-reveal lg:col-span-8 rounded-2xl border border-white/[0.08] bg-transparent p-5 flex flex-col justify-between gap-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="font-display text-base sm:text-lg font-bold text-white">
@@ -801,6 +870,7 @@ export function TrainerDashboard() {
                 primaryColor="#10B981"
                 formatValue={(n) => formatPhpCurrency(n)}
                 formatCompact={formatCompactPhp}
+                animateKey={periodLabel}
                 emptyMessage={`No paid PT package transactions recorded in ${periodLabel}.`}
                 loading={isLoading || incomeLoading}
               />
@@ -808,7 +878,7 @@ export function TrainerDashboard() {
           </div>
 
           {/* Right (~33% / 4 cols): PT Package Breakdown / Recent Paid Donut */}
-          <div className="lg:col-span-4">
+          <div className="trainer-reveal lg:col-span-4">
             <AllocationDonutCard
               title="PT Package Breakdown"
               subtitle={periodLabel}
@@ -861,7 +931,7 @@ export function TrainerDashboard() {
         </div>
 
         {/* 3. OPERATIONAL SCHEDULE & COACHING BENTO GRID */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="trainer-reveal grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* LEFT COLUMN (7 cols) — UNIFIED SCHEDULE HUB & GROUP CLASSES */}
           <div className="lg:col-span-7 space-y-6">
             <div className="rounded-2xl border border-white/[0.08] bg-transparent p-5 space-y-4">

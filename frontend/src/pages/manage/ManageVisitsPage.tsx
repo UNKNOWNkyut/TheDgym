@@ -1,9 +1,11 @@
 import { useState, useEffect, useRef } from 'react'
 import { AnimatePresence } from 'framer-motion'
 import { gsap } from 'gsap'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { useGSAP } from '@gsap/react'
 import { CreditCard, RefreshCw } from 'lucide-react'
 import { api } from '@/services/api'
+import { AnimatedCounter } from '@/components/ui/AnimatedCounter'
 import { CollapsibleTablePreview } from '@/components/ui/CollapsibleTablePreview'
 import {
   AnimatedTableRow,
@@ -16,19 +18,21 @@ import {
 } from '@/components/ui/animated-table-rows'
 import { SEO } from '@/components/ui/SEO'
 import { formatPhTime, isTodayPh, parseUtcDate } from '@/utils/dateTime'
+import { prefersReducedMotion } from '@/utils/motion'
 import { SearchableSelect, type SelectOption } from '@/components/ui/SearchableSelect'
 import { PaginationControls } from '@/components/ui/PaginationControls'
 import { LiveKeycardMonitor } from '@/components/manage/LiveKeycardMonitor'
 import { DateRangeFilterBar } from '@/components/manage/DateRangeFilterBar'
 import { ReportExportButton } from '@/components/manage/ReportExportButton'
+import { VisitsSkyline } from '@/components/visits/VisitsSkyline'
 import {
   getAllTimeFilter,
   toDateQueryParams,
   type DateFilterValue,
 } from '@/components/manage/dateFilterUtils'
-import type { Visit, VisitType, Member, KeycardTapLog } from '@/types/auth'
+import type { Visit, VisitDailySummary, VisitType, Member, KeycardTapLog } from '@/types/auth'
 
-gsap.registerPlugin()
+gsap.registerPlugin(ScrollTrigger)
 
 // Types
 
@@ -244,6 +248,8 @@ export function ManageVisitsPage() {
   const [tapHasNext, setTapHasNext] = useState(false)
   const [activeLogTab, setActiveLogTab] = useState<'visits' | 'tap_audit'>('visits')
   const [members, setMembers] = useState<Member[]>([])
+  const [dailySummary, setDailySummary] = useState<VisitDailySummary | null>(null)
+  const [summaryLoading, setSummaryLoading] = useState(true)
   const [initialLoading, setInitialLoading] = useState(true)
   const [isFetchingVisits, setIsFetchingVisits] = useState(false)
   const [isFetchingTaps, setIsFetchingTaps] = useState(false)
@@ -266,9 +272,10 @@ export function ManageVisitsPage() {
     }
     try {
       const { start_date, end_date } = toDateQueryParams(dateFilter)
-      const [visitsPage, tapLogsPage] = await Promise.all([
+      const [visitsPage, tapLogsPage, dailyRes] = await Promise.all([
         api.getVisitsPage({ start_date, end_date, skip: visitsSkip, limit: LOGS_PAGE_SIZE }),
         api.getKeycardTapLogsPage({ skip: tapSkip, limit: LOGS_PAGE_SIZE }),
+        api.getVisitsDailySummary({ days: 365 }).catch(() => null),
       ])
       if (visitsSeq === visitsReqSeqRef.current) {
         setVisits(visitsPage.items)
@@ -277,6 +284,10 @@ export function ManageVisitsPage() {
       if (tapsSeq === tapsReqSeqRef.current) {
         setTapLogs(tapLogsPage.items)
         setTapHasNext(tapLogsPage.has_next)
+      }
+      if (dailyRes) {
+        setDailySummary(dailyRes)
+        setSummaryLoading(false)
       }
     } catch {
       /* silent */
@@ -293,14 +304,15 @@ export function ManageVisitsPage() {
 
   useEffect(() => {
     let cancelled = false
-    api
-      .getMembers({ limit: 200 })
-      .then((membersData) => {
-        if (!cancelled) setMembers(membersData)
-      })
-      .catch(() => {
-        /* silent */
-      })
+    Promise.all([
+      api.getMembers({ limit: 200 }).catch(() => null),
+      api.getVisitsDailySummary({ days: 365 }).catch(() => null),
+    ]).then(([membersData, dailyRes]) => {
+      if (cancelled) return
+      if (membersData) setMembers(membersData)
+      if (dailyRes) setDailySummary(dailyRes)
+      setSummaryLoading(false)
+    })
     return () => {
       cancelled = true
     }
@@ -373,7 +385,7 @@ export function ManageVisitsPage() {
 
   useGSAP(
     () => {
-      if (!containerRef.current) return
+      if (!containerRef.current || prefersReducedMotion()) return
       gsap.from(containerRef.current, {
         opacity: 0,
         y: 20,
@@ -443,10 +455,19 @@ export function ManageVisitsPage() {
         ].map(({ label, value, color }) => (
           <div key={label} className="bg-transparent border border-white/[0.08] rounded-2xl p-4">
             <p className="text-xs font-semibold uppercase tracking-wider text-neutral-400 mb-1">{label}</p>
-            <p className={`font-display text-3xl font-bold tabular-nums ${color}`}>{value}</p>
+            <p className={`font-display text-3xl font-bold tabular-nums ${color}`}>
+              <AnimatedCounter value={value} />
+            </p>
           </div>
         ))}
       </div>
+
+      {/* 2D / 3D Annual Attendance Skyline */}
+      <VisitsSkyline
+        data={dailySummary?.days ?? []}
+        endDate={dailySummary?.end_date}
+        loading={summaryLoading}
+      />
 
       {/* Check-In Panel */}
       <CheckInPanel memberOptions={memberOptions} onCheckedIn={() => void refreshData(true)} />
