@@ -1,16 +1,13 @@
-import { useEffect, useState, useRef } from 'react'
+import { useState, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useGSAP } from '@gsap/react'
 import { gsap } from 'gsap'
 import { ArrowRight, Check, Eye, EyeOff } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import { useDotTheme } from '@/components/ui/dot-pattern'
-import { api } from '@/services/api'
 import { SEO } from '@/components/ui/SEO'
 import { CinemaCountOverlay } from '@/components/ui/CinemaCountOverlay'
 import { PUBLIC_PLANS } from '@/constants/plans'
-import { IdScannerStep, type IdScanCompletedData } from '@/components/auth/IdScannerStep'
-import { FaceLivenessStep, type FaceLivenessResult } from '@/components/auth/FaceLivenessStep'
 import { OnboardingShell } from '@/components/auth/OnboardingShell'
 import {
   authLabelClass,
@@ -21,44 +18,23 @@ import {
 } from '@/components/auth/onboardingStyles'
 
 function getStepConfig(step: OnboardingStepId) {
-  switch (step) {
-    case 'id_scan':
-      return {
-        title: 'Scan Valid ID',
-        subtitle:
-          "Scan or upload PhilSys National ID, Driver's License, School ID, UMID, or Passport.",
-        maxWidthClass: 'max-w-xl',
-      }
-    case 'face_liveness':
-      return {
-        title: 'Live Face Verification',
-        subtitle: 'Match your live selfie against your ID & verify unique identity.',
-        maxWidthClass: 'max-w-xl',
-      }
-    case 'plan':
-      return {
-        title: 'Start Your Training Plan?',
-        subtitle:
-          'Select a membership plan to proceed to payment, or skip to finish creating your registered account.',
-        maxWidthClass: 'max-w-3xl',
-      }
-    default:
-      return {
-        title: 'Create Account',
-        subtitle: 'Join The DGym Rosario Batangas',
-        maxWidthClass: 'max-w-lg',
-      }
+  if (step === 'plan') {
+    return {
+      title: 'Start Your Training Plan?',
+      subtitle:
+        'Select a membership plan to proceed to payment, or skip to finish creating your registered account.',
+      maxWidthClass: 'max-w-3xl',
+    }
+  }
+  return {
+    title: 'Create Account',
+    subtitle: 'Join The DGym Rosario Batangas',
+    maxWidthClass: 'max-w-lg',
   }
 }
 
 export function RegisterPage() {
-  const [biometricEnabled, setBiometricEnabled] = useState(true)
   const [step, setStep] = useState<OnboardingStepId>('account')
-  const [idScanData, setIdScanData] = useState<IdScanCompletedData | null>(null)
-  const [livenessData, setLivenessData] = useState<FaceLivenessResult | null>(null)
-  const [identityVerified, setIdentityVerified] = useState(false)
-  const [verifyingIdentity, setVerifyingIdentity] = useState(false)
-  const [identityGateError, setIdentityGateError] = useState<string | null>(null)
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
@@ -76,23 +52,6 @@ export function RegisterPage() {
   const isLight = theme === 'light'
   const { register, isLoading, error, clearError } = useAuth()
   const navigate = useNavigate()
-
-  useEffect(() => {
-    let active = true
-    api
-      .getBiometricProviders()
-      .then((res) => {
-        if (active) {
-          setBiometricEnabled(res.biometric_verification_enabled ?? true)
-        }
-      })
-      .catch(() => {
-        // Keep fail-closed default when providers check fails
-      })
-    return () => {
-      active = false
-    }
-  }, [])
 
   useGSAP(() => {
     if (!cardRef.current) return
@@ -129,48 +88,7 @@ export function RegisterPage() {
       return
     }
 
-    setIdentityVerified(false)
-    setIdentityGateError(null)
-    setStep(biometricEnabled ? 'id_scan' : 'plan')
-  }
-
-  const handleFaceGateVerified = async (result: FaceLivenessResult) => {
-    if (!idScanData || typeof result.idMatchScore !== 'number') {
-      setIdentityGateError('Please scan your valid ID before live face verification.')
-      return
-    }
-
-    setVerifyingIdentity(true)
-    setIdentityGateError(null)
-    setValidationError(null)
-    clearError()
-
-    try {
-      await api.verifyRegistrationIdentity({
-        email: email.trim(),
-        face_descriptor: result.descriptor,
-        liveness_passed: result.livenessPassed,
-        id_type: idScanData.idType,
-        id_number: idScanData.idNumber || undefined,
-        id_ocr_name: idScanData.idOcrName || idScanData.fullName || undefined,
-        id_face_match_score: result.idMatchScore,
-        id_image_base64: idScanData.idImageBase64,
-        live_image_base64: result.liveImageBase64,
-      })
-      setLivenessData(result)
-      setIdentityVerified(true)
-      setStep('plan')
-    } catch (err) {
-      setIdentityVerified(false)
-      setIdentityGateError(
-        err instanceof Error
-          ? err.message
-          : 'Unable to verify your identity against existing records. Please try again.',
-      )
-      throw err
-    } finally {
-      setVerifyingIdentity(false)
-    }
+    setStep('plan')
   }
 
   const handleCompleteRegistration = async (withPlan: boolean) => {
@@ -183,34 +101,9 @@ export function RegisterPage() {
       return
     }
 
-    if (
-      biometricEnabled &&
-      (!idScanData ||
-        !livenessData ||
-        !identityVerified ||
-        typeof livenessData.idMatchScore !== 'number')
-    ) {
-      setValidationError('Please complete Valid ID, live face scan, and duplicate identity checks first.')
-      setStep(idScanData ? 'face_liveness' : 'id_scan')
-      return
-    }
-
     setShowLoading(true)
 
     const chosenSlug = withPlan ? selectedPlan : null
-    const biometricPayload =
-      biometricEnabled && idScanData && livenessData && typeof livenessData.idMatchScore === 'number'
-        ? {
-            face_descriptor: livenessData.descriptor,
-            liveness_passed: livenessData.livenessPassed,
-            id_type: idScanData.idType,
-            id_number: idScanData.idNumber || undefined,
-            id_ocr_name: idScanData.idOcrName || idScanData.fullName || undefined,
-            id_face_match_score: livenessData.idMatchScore,
-            id_image_base64: idScanData.idImageBase64,
-            live_image_base64: livenessData.liveImageBase64,
-          }
-        : {}
 
     try {
       await Promise.all([
@@ -220,7 +113,6 @@ export function RegisterPage() {
           phone: phone.trim() || undefined,
           plan_slug: chosenSlug ?? undefined,
           password,
-          ...biometricPayload,
         }),
         new Promise<void>((resolve) => setTimeout(resolve, 800)),
       ])
@@ -257,7 +149,6 @@ export function RegisterPage() {
         title={stepConfig.title}
         subtitle={stepConfig.subtitle}
         maxWidthClass={stepConfig.maxWidthClass}
-        biometricEnabled={biometricEnabled}
         error={validationError || error}
         cardRef={cardRef}
       >
@@ -453,75 +344,8 @@ export function RegisterPage() {
           </form>
         )}
 
-        {/* STEP 2: Valid ID Scanner + Quality/Type/OCR Verification */}
-        {step === 'id_scan' && (
-          <IdScannerStep
-            hideHeader
-            initialFullName={fullName}
-            expectedFullName={fullName}
-            initialIdType={idScanData?.idType}
-            confirmLabel="Continue →"
-            onBack={() => {
-              setValidationError(null)
-              clearError()
-              setStep('account')
-            }}
-            onConfirm={(data) => {
-              setValidationError(null)
-              clearError()
-              setIdScanData(data)
-              setLivenessData(null)
-              setIdentityVerified(false)
-              setIdentityGateError(null)
-              setStep('face_liveness')
-            }}
-          />
-        )}
-
-        {/* STEP 3: Live Selfie + Liveness + ID Match + Anti-Duplicate Gate */}
-        {step === 'face_liveness' && idScanData && (
-          <div className="space-y-4">
-            <FaceLivenessStep
-              hideHeader
-              mode="enroll_match"
-              title="Match Face to Valid ID"
-              subtitle="Align your face in the frame and blink once or turn your head slightly to verify liveness."
-              referenceIdDescriptor={idScanData.idDescriptor}
-              submitting={verifyingIdentity}
-              serverError={identityGateError}
-              onBack={() => {
-                setIdentityGateError(null)
-                setValidationError(null)
-                clearError()
-                setStep('id_scan')
-              }}
-              backLabel="← Rescan Valid ID"
-              onVerified={handleFaceGateVerified}
-            />
-
-            {identityGateError && (
-              <div className="text-center">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIdentityGateError(null)
-                    setValidationError(null)
-                    clearError()
-                    setStep('account')
-                  }}
-                  className={`text-xs underline underline-offset-2 transition-colors cursor-pointer ${
-                    isLight ? 'text-zinc-600 hover:text-zinc-950' : 'text-white/60 hover:text-white'
-                  }`}
-                >
-                  ← Back to Account Details
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* STEP 4: Training Plan Selection (strictly gated when biometrics enabled) */}
-        {step === 'plan' && (!biometricEnabled || (idScanData && livenessData && identityVerified)) && (
+        {/* STEP 2: Training Plan Selection */}
+        {step === 'plan' && (
           <div className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
               {PUBLIC_PLANS.map((plan) => {
@@ -655,13 +479,13 @@ export function RegisterPage() {
                   type="button"
                   onClick={() => {
                     setValidationError(null)
-                    setStep(biometricEnabled ? 'face_liveness' : 'account')
+                    setStep('account')
                   }}
                   className={`text-xs transition-colors cursor-pointer ${
                     isLight ? 'text-zinc-600 hover:text-zinc-950' : 'text-zinc-400 hover:text-white'
                   }`}
                 >
-                  {biometricEnabled ? '← Back to face scan' : '← Back to account details'}
+                  &larr; Back to account details
                 </button>
               </div>
             </div>

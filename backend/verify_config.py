@@ -79,11 +79,6 @@ def run_all() -> None:
             "BIOMETRIC_HMAC_SECRET",
             "prod short BIOMETRIC_HMAC_SECRET",
         ),
-        (
-            {**_VALID_PROD_ENV, "DISABLE_BIOMETRIC_VERIFICATION": "true"},
-            "DISABLE_BIOMETRIC_VERIFICATION",
-            "prod biometric bypass forbidden",
-        ),
     ]
     for env, expected, label in invalid_cases:
         _assert_fails(env, expected, label)
@@ -100,6 +95,7 @@ def run_all() -> None:
         validate_settings(prod_cfg)
         assert prod_cfg.CORS_ORIGINS == ["https://thedgym.com", "https://www.thedgym.com"]
         assert prod_cfg.ACCESS_TOKEN_EXPIRE_MINUTES == 480
+        assert prod_cfg.DISABLE_BIOMETRIC_VERIFICATION is True
 
     with patch.dict(
         os.environ,

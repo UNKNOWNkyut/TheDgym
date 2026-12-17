@@ -105,7 +105,7 @@ class LoginUserPreview(BaseModel):
 
 
 class LoginChallengeResponse(BaseModel):
-    requires_face_verification: bool = True
+    requires_face_verification: bool = False
     enrollment_required: bool = False
     challenge_token: str = ""
     user: LoginUserPreview
@@ -153,7 +153,7 @@ class BiometricProvidersResponse(BaseModel):
     face_provider: str
     ocr_api_configured: bool
     face_api_configured: bool
-    biometric_verification_enabled: bool = True
+    biometric_verification_enabled: bool = False
 
 
 class AuditLogResponse(BaseModel):

@@ -4,22 +4,20 @@ import { useDotTheme } from '@/components/ui/dot-pattern'
 import { ONBOARDING_STEPS, type OnboardingStepId } from '@/components/auth/onboardingStyles'
 
 function getProgressBarClass(
-  status: 'active' | 'done' | 'bypassed' | 'upcoming',
+  status: 'active' | 'done' | 'upcoming',
   isLight: boolean,
 ): string {
   if (status === 'active') return 'bg-[#B91C1C]'
   if (status === 'done') return isLight ? 'bg-zinc-900' : 'bg-white/90'
-  if (status === 'bypassed') return isLight ? 'bg-zinc-300/60' : 'bg-zinc-800'
   return isLight ? 'bg-zinc-300' : 'bg-white/80'
 }
 
 function getProgressLabelClass(
-  status: 'active' | 'done' | 'bypassed' | 'upcoming',
+  status: 'active' | 'done' | 'upcoming',
   isLight: boolean,
 ): string {
   if (status === 'active') return 'text-red font-semibold'
   if (status === 'done') return isLight ? 'text-zinc-800 font-medium' : 'text-zinc-200 font-medium'
-  if (status === 'bypassed') return isLight ? 'text-zinc-400/80' : 'text-zinc-600'
   return isLight ? 'text-zinc-500' : 'text-zinc-500'
 }
 
@@ -28,7 +26,6 @@ interface OnboardingShellProps {
   title: string
   subtitle: string
   maxWidthClass?: string
-  biometricEnabled?: boolean
   error?: string | null
   cardRef?: RefObject<HTMLDivElement | null>
   children: ReactNode
@@ -39,7 +36,6 @@ export function OnboardingShell({
   title,
   subtitle,
   maxWidthClass = 'max-w-lg',
-  biometricEnabled = true,
   error,
   cardRef,
   children,
@@ -120,19 +116,15 @@ export function OnboardingShell({
         {/* Active Step Content */}
         <div>{children}</div>
 
-        {/* Synchronized 4-Step Segmented Bottom Progress Bar */}
+        {/* Synchronized 2-Step Segmented Bottom Progress Bar */}
         <div
           aria-label="Registration progress"
-          className="grid grid-cols-4 gap-2.5 sm:gap-3 pt-7 mt-7 max-w-md mx-auto"
+          className="grid grid-cols-2 gap-3 sm:gap-4 pt-7 mt-7 max-w-xs mx-auto"
         >
           {ONBOARDING_STEPS.map((item, idx) => {
-            const isBypassed =
-              !biometricEnabled && (item.id === 'id_scan' || item.id === 'face_liveness')
-            let status: 'active' | 'done' | 'bypassed' | 'upcoming' = 'upcoming'
+            let status: 'active' | 'done' | 'upcoming' = 'upcoming'
             if (idx === currentIdx) {
               status = 'active'
-            } else if (isBypassed) {
-              status = 'bypassed'
             } else if (idx < currentIdx) {
               status = 'done'
             }

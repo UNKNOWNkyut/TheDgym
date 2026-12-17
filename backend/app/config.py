@@ -114,10 +114,12 @@ class Settings:
             .strip()
             .rstrip("/")
         )
-        # Temporary development toggle to bypass Face ID & Valid ID verification (forbidden in production)
-        self.DISABLE_BIOMETRIC_VERIFICATION: bool = os.getenv(
-            "DISABLE_BIOMETRIC_VERIFICATION", ""
-        ).lower().strip() in ("1", "true", "yes", "on")
+        # Biometric Face ID & Valid ID verification is disabled by default for client turnover.
+        # Set DISABLE_BIOMETRIC_VERIFICATION=false to explicitly re-enable biometric gating.
+        raw_disable_bio = os.getenv("DISABLE_BIOMETRIC_VERIFICATION", "").lower().strip()
+        self.DISABLE_BIOMETRIC_VERIFICATION: bool = (
+            raw_disable_bio not in ("0", "false", "no", "off")
+        )
 
         # CORS (Check 27): fallback to RENDER_EXTERNAL_URL on Render or localhost in dev/testing
         render_external_url = os.getenv("RENDER_EXTERNAL_URL", "").strip().rstrip("/")
@@ -221,8 +223,6 @@ def validate_settings(cfg: Settings) -> None:
             errors.append("XENDIT_WEBHOOK_VERIFICATION_TOKEN must be configured")
         if cfg.ACCESS_TOKEN_EXPIRE_MINUTES >= 1440:
             errors.append("ACCESS_TOKEN_EXPIRE_MINUTES must be under 1440 minutes (24 hours)")
-        if cfg.DISABLE_BIOMETRIC_VERIFICATION:
-            errors.append("DISABLE_BIOMETRIC_VERIFICATION must not be enabled in production")
         if errors:
             raise RuntimeError(
                 "[ANTIGRAV-01] Refusing to start in ENVIRONMENT='production': "

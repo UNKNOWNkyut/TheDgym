@@ -9,9 +9,7 @@ import { useAuth } from '@/context/AuthContext'
 import { useDotTheme } from '@/components/ui/dot-pattern'
 import { SEO } from '@/components/ui/SEO'
 import { CinemaCountOverlay } from '@/components/ui/CinemaCountOverlay'
-import { IdScannerStep, type IdScanCompletedData } from '@/components/auth/IdScannerStep'
-import { FaceLivenessStep, type FaceLivenessResult } from '@/components/auth/FaceLivenessStep'
-import type { LoginChallengeResponse, User } from '@/types/auth'
+import type { User } from '@/types/auth'
 
 const DEMO_ACCOUNTS = [
   { role: 'Admin', email: 'admin@thedgym.com', pass: 'admin12345', badge: 'Full Access' },
@@ -83,8 +81,6 @@ export function LoginPage() {
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [showDemoLogins, setShowDemoLogins] = useState(false)
-  const [challenge, setChallenge] = useState<LoginChallengeResponse | null>(null)
-  const [enrollIdData, setEnrollIdData] = useState<IdScanCompletedData | null>(null)
   const [validationError, setValidationError] = useState<string | null>(null)
   const [showLoading, setShowLoading] = useState(false)
   const cardRef = useRef<HTMLDivElement>(null)
@@ -98,8 +94,6 @@ export function LoginPage() {
   const {
     login,
     loginWithGoogle,
-    verifyFaceLogin,
-    enrollFaceAndLogin,
     isLoading,
     error,
     clearError,
@@ -123,7 +117,7 @@ export function LoginPage() {
       { opacity: 0, y: 24, scale: 0.985 },
       { opacity: 1, y: 0, scale: 1, duration: 0.45, ease: 'power3.out', clearProps: 'transform,opacity' },
     )
-  }, [Boolean(challenge), Boolean(enrollIdData)])
+  }, [])
 
   const completeAuthenticatedSession = useCallback(
     (loggedInUser: User) => {
@@ -132,24 +126,16 @@ export function LoginPage() {
     [navigate, redirectTarget],
   )
 
-  const handleResetChallenge = () => {
-    setChallenge(null)
-    setEnrollIdData(null)
-    setValidationError(null)
-    clearError()
-  }
-
   const authenticateWithPassword = async (targetEmail: string, targetPassword: string) => {
     try {
       const challengeRes = await login({ email: targetEmail, password: targetPassword })
-      if (challengeRes.requires_face_verification) {
-        setEnrollIdData(null)
-        setChallenge(challengeRes)
-      } else if (challengeRes.authenticated_user) {
-        setShowLoading(true)
-        await new Promise<void>((resolve) => setTimeout(resolve, 750))
-        completeAuthenticatedSession(challengeRes.authenticated_user)
+      if (!challengeRes.authenticated_user) {
+        setValidationError('Unable to complete sign-in. Please try again.')
+        return
       }
+      setShowLoading(true)
+      await new Promise<void>((resolve) => setTimeout(resolve, 750))
+      completeAuthenticatedSession(challengeRes.authenticated_user)
     } catch {
       setShowLoading(false)
     }
@@ -178,62 +164,19 @@ export function LoginPage() {
       clearError()
       try {
         const challengeRes = await loginWithGoogle(credential)
-        if (challengeRes.requires_face_verification) {
-          setEnrollIdData(null)
-          setChallenge(challengeRes)
-        } else if (challengeRes.authenticated_user) {
-          setShowLoading(true)
-          await new Promise<void>((resolve) => setTimeout(resolve, 750))
-          completeAuthenticatedSession(challengeRes.authenticated_user)
+        if (!challengeRes.authenticated_user) {
+          setValidationError('Unable to complete Google sign-in. Please try again.')
+          return
         }
+        setShowLoading(true)
+        await new Promise<void>((resolve) => setTimeout(resolve, 750))
+        completeAuthenticatedSession(challengeRes.authenticated_user)
       } catch {
         setShowLoading(false)
       }
     },
     [clearError, completeAuthenticatedSession, loginWithGoogle],
   )
-
-  const handleFaceVerified = async (result: FaceLivenessResult) => {
-    if (!challenge) return
-    setValidationError(null)
-    clearError()
-    setShowLoading(true)
-
-    try {
-      const authPromise = challenge.enrollment_required
-        ? (() => {
-            if (!enrollIdData || typeof result.idMatchScore !== 'number') {
-              throw new Error('Please scan your valid ID first to complete biometric enrollment.')
-            }
-            return enrollFaceAndLogin({
-              challenge_token: challenge.challenge_token,
-              face_descriptor: result.descriptor,
-              liveness_passed: result.livenessPassed,
-              id_type: enrollIdData.idType,
-              id_number: enrollIdData.idNumber || undefined,
-              id_ocr_name: enrollIdData.idOcrName || undefined,
-              id_face_match_score: result.idMatchScore,
-              id_image_base64: enrollIdData.idImageBase64,
-              live_image_base64: result.liveImageBase64,
-            })
-          })()
-        : verifyFaceLogin({
-            challenge_token: challenge.challenge_token,
-            face_descriptor: result.descriptor,
-            liveness_passed: result.livenessPassed,
-            live_image_base64: result.liveImageBase64,
-          })
-
-      const [loggedInUser] = await Promise.all([
-        authPromise,
-        new Promise<void>((resolve) => setTimeout(resolve, 800)),
-      ])
-
-      completeAuthenticatedSession(loggedInUser)
-    } catch {
-      setShowLoading(false)
-    }
-  }
 
   const initializeGoogleWidget = useCallback(
     (clientId: string) => {
@@ -294,7 +237,6 @@ export function LoginPage() {
   )
 
   useEffect(() => {
-    if (challenge) return
     const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID
     if (!clientId) return
 
@@ -313,7 +255,7 @@ export function LoginPage() {
     return () => {
       if (intervalId) clearInterval(intervalId)
     }
-  }, [initializeGoogleWidget, challenge])
+  }, [initializeGoogleWidget])
 
   const handleGoogleSignInClick = () => {
     const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID
@@ -356,94 +298,6 @@ export function LoginPage() {
       <CinemaCountOverlay visible={showLoading} durationMs={750} label="Signing in" />
 
       <div className="min-h-[calc(100vh-5rem)] flex flex-col items-center justify-center py-8 sm:py-12 px-4 sm:px-6">
-        {challenge ? (
-          <div
-            ref={cardRef}
-            className={`relative z-10 w-full max-w-2xl p-6 sm:p-8 md:p-10 rounded-3xl border transition-colors duration-300 ${
-              isLight
-                ? 'bg-[#F5F4F0] text-zinc-950 border-zinc-900/15 shadow-[0_24px_70px_rgba(0,0,0,0.08)]'
-                : 'bg-[#121214] text-zinc-50 border-white/10 shadow-[0_24px_80px_rgba(0,0,0,0.65)]'
-            }`}
-          >
-            {/* Header */}
-            <div className="text-center mb-7">
-              <Link to="/" className="inline-flex items-center mb-4">
-                <img
-                  src={logoSrc}
-                  alt="The DGym"
-                  width={140}
-                  height={44}
-                  className="h-9 w-auto mx-auto object-contain"
-                />
-              </Link>
-              <h1 className={`text-2xl md:text-3xl font-semibold tracking-tight ${isLight ? 'text-zinc-950' : 'text-zinc-50'}`}>
-                {challenge.enrollment_required
-                  ? 'First-Login Biometric Setup'
-                  : 'Face 2-Step Verification'}
-              </h1>
-              <p className={`text-xs uppercase tracking-widest mt-1.5 ${isLight ? 'text-zinc-600' : 'text-zinc-400'}`}>
-                {challenge.user.full_name} • Role: {challenge.user.role}
-              </p>
-            </div>
-
-            {(validationError || error) && (
-              <div
-                role="alert"
-                className={`mb-6 p-4 rounded-xl border flex items-start gap-3 text-sm ${
-                  isLight
-                    ? 'border-red/30 bg-red/8 text-red-800'
-                    : 'border-red/30 bg-red/10 text-red-100'
-                }`}
-              >
-                <span>{validationError || error}</span>
-              </div>
-            )}
-
-            <div className="space-y-5">
-              {challenge.enrollment_required && !enrollIdData ? (
-                <IdScannerStep
-                  title="One-Time Valid ID Enrollment"
-                  subtitle="Your account needs biometric enrollment before accessing your workspace. Scan or upload a valid Philippine ID."
-                  initialFullName={challenge.user.full_name}
-                  confirmLabel="Continue to Live Face Enrollment →"
-                  onBack={handleResetChallenge}
-                  onConfirm={(data) => {
-                    setValidationError(null)
-                    clearError()
-                    setEnrollIdData(data)
-                  }}
-                />
-              ) : (
-                <FaceLivenessStep
-                  mode={challenge.enrollment_required ? 'enroll_match' : 'verify'}
-                  title={
-                    challenge.enrollment_required
-                      ? 'Complete Biometric Enrollment'
-                      : 'Verify Your Identity'
-                  }
-                  subtitle={
-                    challenge.enrollment_required
-                      ? 'Match your live face to your scanned ID to activate 2-step face login.'
-                      : 'Align your face in the frame and blink or turn your head slightly to complete sign-in.'
-                  }
-                  referenceIdDescriptor={enrollIdData?.idDescriptor}
-                  submitting={isLoading || showLoading}
-                  onVerified={handleFaceVerified}
-                  onBack={
-                    challenge.enrollment_required
-                      ? () => setEnrollIdData(null)
-                      : handleResetChallenge
-                  }
-                  backLabel={
-                    challenge.enrollment_required
-                      ? '← Rescan Valid ID'
-                      : '← Use a different account'
-                  }
-                />
-              )}
-            </div>
-          </div>
-        ) : (
           <div className="relative z-10 w-full max-w-5xl">
             <div
               ref={cardRef}
@@ -863,7 +717,6 @@ export function LoginPage() {
               </div>
             )}
           </div>
-        )}
       </div>
     </>
   )

@@ -251,14 +251,14 @@ export function DashboardChartsSection({
       displayValue: `${lowCount}`,
       numericValue: lowCount,
       pct: totalAssessed > 0 ? Math.round((lowCount / totalAssessed) * 100) : 0,
-      color: '#10B981',
+      color: 'var(--portal-cohort-low)',
     },
     {
       label: 'Medium Risk',
       displayValue: `${medCount}`,
       numericValue: medCount,
       pct: totalAssessed > 0 ? Math.round((medCount / totalAssessed) * 100) : 0,
-      color: '#F59E0B',
+      color: 'var(--portal-cohort-med)',
     },
     {
       label: 'High Risk',

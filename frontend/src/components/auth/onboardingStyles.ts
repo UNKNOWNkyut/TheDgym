@@ -1,9 +1,7 @@
-export type OnboardingStepId = 'account' | 'id_scan' | 'face_liveness' | 'plan'
+export type OnboardingStepId = 'account' | 'plan'
 
 export const ONBOARDING_STEPS: readonly { id: OnboardingStepId; label: string }[] = [
   { id: 'account', label: 'ACCOUNT' },
-  { id: 'id_scan', label: 'VALID ID' },
-  { id: 'face_liveness', label: 'FACE SCAN' },
   { id: 'plan', label: 'PLAN' },
 ] as const
 

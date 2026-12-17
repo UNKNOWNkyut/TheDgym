@@ -130,14 +130,6 @@ export interface AuthContextType {
     credentials: LoginCredentials,
   ) => Promise<LoginChallengeResponse>
 
-  verifyFaceLogin: (
-    payload: FaceVerifyPayload,
-  ) => Promise<User>
-
-  enrollFaceAndLogin: (
-    payload: FaceEnrollPayload,
-  ) => Promise<User>
-
   register: (
     credentials: RegisterCredentials,
   ) => Promise<User>

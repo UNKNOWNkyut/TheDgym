@@ -9,8 +9,6 @@ import {
 
 import type {
   AuthContextType,
-  FaceEnrollPayload,
-  FaceVerifyPayload,
   LoginChallengeResponse,
   LoginCredentials,
   RegisterCredentials,
@@ -149,18 +147,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [runChallengeAction],
   )
 
-  const verifyFaceLogin = useCallback(
-    (payload: FaceVerifyPayload): Promise<User> =>
-      runAuthAction(async () => (await api.verifyFace(payload)).user, 'Face verification failed'),
-    [runAuthAction],
-  )
-
-  const enrollFaceAndLogin = useCallback(
-    (payload: FaceEnrollPayload): Promise<User> =>
-      runAuthAction(async () => (await api.enrollFace(payload)).user, 'Face enrollment failed'),
-    [runAuthAction],
-  )
-
   const register = useCallback(
     (credentials: RegisterCredentials): Promise<User> =>
       runAuthAction(
@@ -213,10 +199,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         error,
 
         login,
-
-        verifyFaceLogin,
-
-        enrollFaceAndLogin,
 
         register,
 
