@@ -214,6 +214,18 @@ async def update_account_profile(
         if mem_obj:
             mem_obj.phone = update_data["phone"]
 
+    updated_parts = []
+    if "full_name" in update_data and update_data["full_name"] is not None:
+        updated_parts.append("full name")
+    if "phone" in update_data:
+        updated_parts.append("phone number")
+    if len(updated_parts) == 2:
+        profile_summary = "full name and phone number"
+    elif updated_parts:
+        profile_summary = updated_parts[0]
+    else:
+        profile_summary = "profile details"
+
     await record_audit_log(
         db,
         action="ACCOUNT_PROFILE_UPDATED",
@@ -222,6 +234,7 @@ async def update_account_profile(
         target_type="user",
         target_id=current_user.id,
         request=request,
+        details=f"Updated {profile_summary} for {current_user.email}.",
     )
     await db.commit()
     await db.refresh(current_user)
@@ -350,7 +363,7 @@ async def change_password(
             target_type="user",
             target_id=current_user.id,
             request=request,
-            details="Incorrect current password supplied.",
+            details=f"Password change failed for {current_user.email} because the current password was incorrect.",
         )
         await db.commit()
         raise HTTPException(
@@ -377,6 +390,7 @@ async def change_password(
         target_type="user",
         target_id=current_user.id,
         request=request,
+        details=f"Changed the account password for {current_user.email} and signed out previous sessions.",
     )
     await db.commit()
 

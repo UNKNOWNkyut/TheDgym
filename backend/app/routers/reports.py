@@ -76,6 +76,9 @@ async def export_report(
     else:
         filename = f"thedgym_{report_type}_all_time.{format}"
 
+    raw_report_type = report_type.value if hasattr(report_type, "value") else str(report_type)
+    report_label = raw_report_type.replace("_", " ").lower()
+    raw_format = format.value if hasattr(format, "value") else str(format)
     await record_audit_log(
         db,
         action="REPORT_EXPORTED",
@@ -84,7 +87,7 @@ async def export_report(
         target_type="report",
         target_id=f"{report_type}:{format}",
         request=request,
-        details=f"Exported {report_type} {format.upper()} report ({payload.period_label}).",
+        details=f"Exported the {report_label} report as a {raw_format.upper()} file for {payload.period_label}.",
     )
     await db.commit()
 

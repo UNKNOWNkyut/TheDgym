@@ -23,7 +23,7 @@ from app.schemas.gym import (
     MembershipResponse,
     MembershipUpdate,
 )
-from app.services.audit import record_audit_log
+from app.services.audit import format_php, record_audit_log
 from app.services.membership_activation import (
     activate_member_and_notify_on_payment,
     broadcast_admin_member_notification,
@@ -88,7 +88,7 @@ async def create_plan(
         target_type="plan",
         target_id=plan.id,
         request=request,
-        details=f"Created membership plan '{plan.name}' (PHP {plan.price_php}).",
+        details=f"Created the {plan.name} membership plan priced at {format_php(plan.price_php)}.",
     )
     await db.commit()
     read_page_cache.invalidate_prefix("members:", "users:")
@@ -122,7 +122,7 @@ async def update_plan(
         target_type="plan",
         target_id=plan.id,
         request=request,
-        details=f"Updated plan '{plan.name}'.",
+        details=f"Updated details for the {plan.name} membership plan.",
     )
     await db.commit()
     read_page_cache.invalidate_prefix("members:", "users:")
@@ -151,7 +151,7 @@ async def deactivate_plan(
         target_type="plan",
         target_id=plan.id,
         request=request,
-        details=f"Deactivated plan '{plan.name}'.",
+        details=f"Deactivated the {plan.name} membership plan.",
     )
     await db.commit()
     read_page_cache.invalidate_prefix("members:", "users:")
@@ -247,7 +247,7 @@ async def assign_membership(
         target_type="membership",
         target_id=new_ms.id,
         request=request,
-        details=f"Assigned '{plan.name}' to {member.full_name} ({member.member_code}) — PHP {paid}.",
+        details=f"Assigned the {plan.name} plan to {member.full_name} ({member.member_code}) for {format_php(paid)}.",
     )
     await db.commit()
     read_page_cache.invalidate_prefix("members:", "users:")
@@ -332,6 +332,18 @@ async def update_membership(
                 is_new_member_activation=(not had_active_before),
             )
 
+    target_member = member or (await db.get(Member, ms.member_id) if ms.member_id is not None else None)
+    member_label = (
+        f" for {target_member.full_name} ({target_member.member_code})"
+        if target_member is not None
+        else ""
+    )
+    status_text = ms.status.value.replace("_", " ").lower()
+    paid_text = (
+        f" with {format_php(ms.paid_amount)} recorded"
+        if ms.paid_amount is not None and Decimal(str(ms.paid_amount)) > Decimal("0.00")
+        else ""
+    )
     await record_audit_log(
         db,
         action="membership.updated",
@@ -340,7 +352,7 @@ async def update_membership(
         target_type="membership",
         target_id=ms.id,
         request=request,
-        details=f"Updated membership #{ms.id} status={ms.status.value} paid_amount={ms.paid_amount}.",
+        details=f"Updated membership #{ms.id}{member_label} to {status_text}{paid_text}.",
     )
     await db.commit()
     read_page_cache.invalidate_prefix("members:", "users:")

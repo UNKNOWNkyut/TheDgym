@@ -437,7 +437,7 @@ async def pair_member_keycard(
         actor=current_user,
         target_type="member",
         target_id=member.id,
-        details=f"Paired keycard {card_record.card_uid_masked} ({payload.card_label}) to {member.member_code}",
+        details=f"Paired keycard {card_record.card_uid_masked} ({payload.card_label}) to {member.full_name} ({member.member_code}).",
         request=request,
     )
     await db.commit()
@@ -488,13 +488,16 @@ async def update_keycard_status(
         keycard.revoked_reason = payload.reason or f"Marked as {payload.status.value} by staff"
 
     keycard.status = payload.status
+    status_text = payload.status.value.replace("_", " ").lower()
+    clean_reason = payload.reason.strip().rstrip(".") if payload.reason and payload.reason.strip() else ""
+    reason_suffix = f" Reason: {clean_reason}." if clean_reason else "."
     await record_audit_log(
         db,
         action=f"KEYCARD_STATUS_{payload.status.value.upper()}",
         actor=current_user,
         target_type="member_keycard",
         target_id=keycard.id,
-        details=f"Updated card {keycard.card_uid_masked} to {payload.status.value}. Reason: {payload.reason or '-'}",
+        details=f"Marked keycard {keycard.card_uid_masked} as {status_text}{reason_suffix}",
         request=request,
     )
     await db.commit()
@@ -550,7 +553,7 @@ async def create_access_scanner(
         actor=current_user,
         target_type="access_scanner",
         target_id=scanner.id,
-        details=f"Provisioned scanner '{scanner.name}' at '{scanner.location}'",
+        details=f"Registered a new access scanner named '{scanner.name}' at {scanner.location}.",
         request=request,
     )
     await db.commit()

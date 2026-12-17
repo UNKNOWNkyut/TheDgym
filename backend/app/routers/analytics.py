@@ -606,6 +606,7 @@ async def retrain_churn_pipeline(
 ):
     train_stats = await asyncio.to_thread(train_baseline_model, save=True)
     count = await refresh_all_predictions(db)
+    member_noun = "member" if count == 1 else "members"
     await record_audit_log(
         db,
         action="CHURN_MODEL_RETRAINED",
@@ -613,7 +614,7 @@ async def retrain_churn_pipeline(
         actor=current_user,
         target_type="ml_model",
         request=request,
-        details=f"Retrained XGBoost churn model (accuracy={train_stats.get('accuracy')}, updated={count} members).",
+        details=f"Retrained the member retention prediction model and refreshed churn risk scores for {count} {member_noun}.",
     )
     await db.commit()
     try:

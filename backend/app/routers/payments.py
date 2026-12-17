@@ -34,7 +34,7 @@ from app.models.user import User, UserRole
 from app.init_members import generate_member_code
 from app.routers.pt_sessions import _require_active_member_for_pt
 from app.services.access_service import live_feed_manager
-from app.services.audit import record_audit_log
+from app.services.audit import format_php, record_audit_log
 from app.services.membership_activation import (
     activate_member_and_notify_on_payment,
     broadcast_admin_member_notification,
@@ -222,7 +222,10 @@ async def _activate_membership_from_xendit(
         target_type="membership",
         target_id=str(new_ms.id),
         request=request,
-        details=f"Activated {plan.name} for Member #{member.id} ({payment_ref}, PHP {paid_amount}).",
+        details=(
+            f"Activated the {plan.name} plan for {member.full_name} ({member.member_code}) "
+            f"after confirming a {format_php(paid_amount)} payment (Reference: {payment_ref})."
+        ),
     )
     await db.commit()
     await db.refresh(new_ms)
@@ -351,8 +354,8 @@ async def _confirm_pt_payment_from_xendit(
         target_id=str(new_pay.id),
         request=request,
         details=(
-            f"Confirmed PT payment for Member #{member.id} ({pkg_name}, "
-            f"{payment_ref}, PHP {paid_amount})."
+            f"Confirmed personal training payment of {format_php(paid_amount)} for "
+            f"{member.full_name} ({member.member_code}) covering {pkg_name} (Reference: {payment_ref})."
         ),
     )
     await db.commit()
@@ -475,6 +478,7 @@ async def create_checkout_session(
             detail="Unable to initialize payment checkout at the moment. Please try again shortly.",
         )
 
+    invoice_suffix = f" (Invoice #{inv_res.get('invoice_id')})" if inv_res.get("invoice_id") else ""
     await record_audit_log(
         db,
         action="ONLINE_CHECKOUT_CREATED",
@@ -483,7 +487,7 @@ async def create_checkout_session(
         target_type="plan",
         target_id=plan.id,
         request=request,
-        details=f"Created Xendit checkout for {plan.name} (₱{plan.price_php}). Invoice #{inv_res.get('invoice_id')}.",
+        details=f"Created an online payment checkout for the {plan.name} plan ({format_php(plan.price_php)}){invoice_suffix}.",
     )
     await db.commit()
 
@@ -683,6 +687,7 @@ async def create_pt_checkout_session(
     pt_session.xendit_invoice_id = str(inv_res.get("invoice_id") or "")
     pt_session.xendit_invoice_url = str(inv_res.get("invoice_url") or "")
 
+    pt_invoice_suffix = f" (Invoice #{inv_res.get('invoice_id')})" if inv_res.get("invoice_id") else ""
     await record_audit_log(
         db,
         action="PT_ONLINE_CHECKOUT_CREATED",
@@ -692,8 +697,8 @@ async def create_pt_checkout_session(
         target_id=str(pt_session.id),
         request=request,
         details=(
-            f"Created Xendit PT checkout for {pkg.name} with {trainer.full_name} "
-            f"(₱{pkg.price_php}). Invoice #{inv_res.get('invoice_id')}."
+            f"Created an online payment checkout for the {pkg.name} personal training package "
+            f"with Coach {trainer.full_name} ({format_php(pkg.price_php)}){pt_invoice_suffix}."
         ),
     )
     await db.commit()
@@ -743,7 +748,7 @@ async def xendit_webhook(
                 actor_role="system",
                 target_type="payment_webhook",
                 request=request,
-                details="Rejected Xendit webhook callback: invalid callback token.",
+                details="Rejected an incoming payment notification because the security verification token was invalid.",
                 commit=True,
             )
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invalid callback token.")

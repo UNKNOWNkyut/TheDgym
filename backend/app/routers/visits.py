@@ -179,7 +179,7 @@ async def check_in_member(
         target_type="visit",
         target_id=visit.id,
         request=request,
-        details=f"Manual check-in for {member_label}.",
+        details=f"Checked in {member.full_name} ({member.member_code}) manually at the front desk.",
     )
     await db.commit()
     read_page_cache.invalidate_prefix("visits:")
@@ -211,6 +211,11 @@ async def check_out_member(
         raise HTTPException(status_code=404, detail="Visit not found.")
 
     visit.checked_out_at = payload.checked_out_at or datetime.now(timezone.utc)
+    member_text = (
+        f"{visit.member.full_name} ({visit.member.member_code})"
+        if visit.member is not None
+        else f"Visit #{visit.id}"
+    )
     await record_audit_log(
         db,
         action="visit.checked_out",
@@ -219,7 +224,7 @@ async def check_out_member(
         target_type="visit",
         target_id=visit.id,
         request=request,
-        details=f"Checked out visit #{visit.id} (member_id={visit.member_id}).",
+        details=f"Recorded check-out for {member_text} (Visit #{visit.id}).",
     )
     await db.commit()
     read_page_cache.invalidate_prefix("visits:")

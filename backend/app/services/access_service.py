@@ -485,7 +485,7 @@ async def _handle_pairing_tap(ctx: _TapContext) -> Optional[TapVerificationRespo
         actor=ctx.actor_user,
         target_type="member",
         target_id=target_member.id,
-        details=f"Paired NFC card {uid_masked} to {target_member.member_code} via Smart Pairing Mode",
+        details=f"Paired NFC keycard {uid_masked} to {target_member.full_name} ({target_member.member_code}) using Smart Pairing Mode.",
         request=ctx.request,
     )
     latency_ms = max(1, int(round((time.perf_counter() - ctx.started_at) * 1000)))
@@ -551,6 +551,7 @@ async def _check_card_and_member_status(
 
     # Step 2: Keycard Status Check (Lost / Stolen / Revoked)
     if keycard.status in (KeycardStatus.LOST, KeycardStatus.STOLEN):
+        card_state = keycard.status.value.replace("_", " ").lower()
         await record_audit_log(
             ctx.db,
             action="KEYCARD_LOST_STOLEN_TAP_ATTEMPT",
@@ -558,7 +559,7 @@ async def _check_card_and_member_status(
             target_type="member_keycard",
             target_id=keycard.id,
             outcome="DENIED",
-            details=f"Flagged {keycard.status.value} card ({uid_masked}) tapped for {member.member_code}",
+            details=f"Blocked door tap using a {card_state} keycard ({uid_masked}) linked to {member.full_name} ({member.member_code}).",
             request=ctx.request,
         )
         return await _finalize_tap(

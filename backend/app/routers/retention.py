@@ -21,7 +21,7 @@ from app.schemas.retention import (
     RetentionStrategyResponse,
     DispatchOfferRequest,
 )
-from app.services.audit import record_audit_log
+from app.services.audit import format_human_label, record_audit_log
 from app.services.retention_ai import generate_ai_retention_strategy
 from app.services.churn_pipeline import refresh_member_churn_prediction
 from app.services.sms_service import notify_retention_offer_sms
@@ -146,6 +146,7 @@ async def generate_strategy_endpoint(
         )
         db.add(strat_record)
 
+    risk_label = format_human_label(pred.risk_tier, fallback="assessed").lower()
     await record_audit_log(
         db,
         action="AI_RETENTION_STRATEGY_GENERATED",
@@ -154,7 +155,10 @@ async def generate_strategy_endpoint(
         target_type="member",
         target_id=member_id,
         request=request,
-        details=f"Generated AI retention strategy for member #{member_id} (risk={pred.risk_tier}).",
+        details=(
+            f"Generated an AI retention strategy for {member.full_name} ({member.member_code}) "
+            f"with {risk_label} churn risk."
+        ),
     )
     await db.commit()
     await db.refresh(strat_record)
@@ -241,7 +245,7 @@ async def dispatch_retention_offer(
         target_type="member",
         target_id=member.id,
         request=request,
-        details=f"Dispatched retention offer '{payload.title}' to member #{member.id}.",
+        details=f"Sent the retention offer '{payload.title}' to {member.full_name} ({member.member_code}).",
     )
     await db.commit()
     await db.refresh(notif)

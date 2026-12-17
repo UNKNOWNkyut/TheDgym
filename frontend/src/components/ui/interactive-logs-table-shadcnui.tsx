@@ -13,6 +13,7 @@ import {
 import { CollapsibleTablePreview } from '@/components/ui/CollapsibleTablePreview'
 import { Input } from '@/components/ui/Input'
 import type { AuditLogEntry } from '@/types/auth'
+import { formatAuditDetails } from '@/utils/formatAuditDetails'
 
 const OUTCOME_OPTIONS = ['SUCCESS', 'DENIED', 'FAILURE'] as const
 const ROLE_OPTIONS = ['admin', 'trainer', 'member', 'user', 'system'] as const
@@ -96,22 +97,6 @@ function formatAuditTimestamp(iso: string): string {
     minute: '2-digit',
     second: '2-digit',
   })
-}
-
-function formatDetailsText(details: string | null): string {
-  if (!details) return 'No additional payload recorded.'
-  const trimmed = details.trim()
-  if (
-    (trimmed.startsWith('{') && trimmed.endsWith('}')) ||
-    (trimmed.startsWith('[') && trimmed.endsWith(']'))
-  ) {
-    try {
-      return JSON.stringify(JSON.parse(trimmed), null, 2)
-    } catch {
-      return details
-    }
-  }
-  return details
 }
 
 interface InteractiveAuditLogsTableProps {
@@ -472,9 +457,9 @@ export function InteractiveAuditLogsTable({
                                   <p className="text-[10px] uppercase tracking-widest text-neutral-400 mb-1.5">
                                     Audit Details
                                   </p>
-                                  <pre className="font-mono text-xs text-neutral-200 whitespace-pre-wrap break-words leading-relaxed">
-                                    {formatDetailsText(entry.details)}
-                                  </pre>
+                                  <p className="font-sans text-sm text-neutral-200 whitespace-pre-wrap break-words leading-relaxed">
+                                    {formatAuditDetails(entry.details, entry.action)}
+                                  </p>
                                 </div>
                               </div>
                             </motion.div>

@@ -21,7 +21,7 @@ from app.models.user import User, UserRole
 from app.models.user_biometric import UserBiometric
 from app.models.user_profile import UserProfile
 from app.schemas.auth import AuditLogResponse, UserCreateAdmin, UserResponse, UserUpdate
-from app.services.audit import record_audit_log
+from app.services.audit import format_role_name, record_audit_log
 from app.services.overview_kpis import resolve_date_range
 from app.services.membership_activation import (
     activate_member_and_notify_on_payment,
@@ -297,7 +297,7 @@ async def create_user_by_admin(
         target_type="user",
         target_id=new_user.id,
         request=request,
-        details=f"Created user '{new_user.email}' with role '{new_user.role.value}'.",
+        details=f"Created a user account for {new_user.email} with the {format_role_name(new_user.role)} role.",
     )
     await db.commit()
     read_page_cache.invalidate_prefix("users:")
@@ -463,6 +463,7 @@ async def update_user(
     if should_revoke_sessions:
         await persist_user_session_revocation(db, user.id)
 
+    status_label = "active" if user.is_active else "inactive"
     await record_audit_log(
         db,
         action="ADMIN_USER_UPDATED",
@@ -471,7 +472,10 @@ async def update_user(
         target_type="user",
         target_id=user.id,
         request=request,
-        details=f"Updated user '{user.email}' (role={user.role.value}, is_active={user.is_active}).",
+        details=(
+            f"Updated the account for {user.email}, setting the role to "
+            f"{format_role_name(user.role)} and marking the account as {status_label}."
+        ),
     )
     await db.commit()
     read_page_cache.invalidate_prefix("users:", "members:", "visits:", "tap_logs:")
@@ -527,7 +531,7 @@ async def delete_user(
         target_type="user",
         target_id=user_id,
         request=request,
-        details=f"Deleted user account '{deleted_email}'.",
+        details=f"Permanently deleted the user account for {deleted_email}.",
     )
     await db.commit()
     read_page_cache.invalidate_prefix("users:", "members:", "visits:", "tap_logs:")

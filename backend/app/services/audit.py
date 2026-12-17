@@ -1,6 +1,6 @@
 import logging
 import re
-from typing import Optional
+from typing import Any, Optional
 from fastapi import Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -41,6 +41,63 @@ def get_user_agent(request: Optional[Request]) -> Optional[str]:
     if not raw:
         return None
     return redact_sensitive_text(raw)[:255]
+
+
+_ROLE_LABELS = {
+    "admin": "Admin",
+    "staff": "Staff",
+    "trainer": "Trainer",
+    "member": "Member",
+    "registered_user": "Registered User",
+    "user": "User",
+}
+
+_HUMAN_LABELS = {
+    "philsys": "PhilSys National ID",
+    "drivers_license": "Driver's License",
+    "school_id": "School ID",
+    "umid": "UMID",
+    "passport": "Passport",
+    "postal_id": "Postal ID",
+    "voters_id": "Voter's ID",
+    "other_gov_id": "Government ID",
+    "duplicate_email": "email address",
+    "duplicate_id": "government ID",
+    "duplicate_face": "facial profile",
+    "lost_stolen": "lost or stolen",
+}
+
+
+def format_role_name(role: Optional[Any]) -> str:
+    """Return a plain-English role name for audit sentences."""
+    if role is None:
+        return "User"
+    raw = role.value if hasattr(role, "value") else str(role)
+    key = raw.strip().lower()
+    return _ROLE_LABELS.get(key) or key.replace("_", " ").strip().title() or "User"
+
+
+def format_php(amount: Optional[Any]) -> str:
+    """Format a PHP currency amount cleanly without decimal noise on whole pesos."""
+    if amount is None:
+        return "₱0"
+    value = float(amount)
+    if abs(value - round(value)) < 0.005:
+        return f"₱{int(round(value)):,}"
+    return f"₱{value:,.2f}"
+
+
+def format_human_label(value: Optional[Any], fallback: str = "record") -> str:
+    """Convert raw snake_case/slug codes into readable English labels."""
+    if value is None:
+        return fallback
+    raw = value.value if hasattr(value, "value") else str(value)
+    key = raw.strip().lower()
+    if not key:
+        return fallback
+    if key in _HUMAN_LABELS:
+        return _HUMAN_LABELS[key]
+    return key.replace("_", " ").replace("-", " ").strip()
 
 
 def _resolve_actor_role(actor: Optional[User], actor_role: Optional[str]) -> Optional[str]:

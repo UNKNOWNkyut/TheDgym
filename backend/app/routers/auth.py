@@ -60,7 +60,7 @@ from app.schemas.auth import (
     UserResponse,
 )
 from app.init_members import generate_member_code
-from app.services.audit import record_audit_log
+from app.services.audit import format_human_label, format_php, record_audit_log
 from app.services.email_service import send_password_reset_email
 from app.services.membership_activation import (
     broadcast_admin_user_registration,
@@ -424,7 +424,11 @@ async def _enforce_no_duplicate_identity(
         target_type="user" if actor else None,
         target_id=actor.id if actor else None,
         request=request,
-        details=f"Blocked duplicate identity ({reason}).",
+        details=(
+            f"Blocked registration because the submitted "
+            f"{format_human_label(reason, fallback='identity details')} "
+            f"is already associated with an existing account."
+        ),
     )
     await db.commit()
     raise HTTPException(
@@ -564,7 +568,7 @@ async def register(
             outcome="FAILURE",
             actor_email=normalized_email,
             request=request,
-            details="Registration attempted with an already registered email.",
+            details="Registration failed because an account with this email address already exists.",
         )
         await db.commit()
         raise HTTPException(
@@ -658,7 +662,12 @@ async def register(
         target_type="user",
         target_id=new_user.id,
         request=request,
-        details=f"Registered account (plan_slug={user_in.plan_slug or 'none'}, pending_verification={bool(plan)}).",
+        details=(
+            f"Created account for {new_user.email} and selected the {plan.name} plan "
+            f"({format_php(plan.price_php)}), awaiting front-desk payment verification."
+            if plan
+            else f"Created account for {new_user.email} without selecting a membership plan."
+        ),
     )
     await db.commit()
     await db.refresh(new_user)
@@ -690,7 +699,7 @@ async def login(
             outcome="FAILURE",
             actor_email=normalized_email,
             request=request,
-            details="Invalid email or password.",
+            details="Sign-in failed due to an incorrect email address or password.",
         )
         await db.commit()
         raise HTTPException(
@@ -706,7 +715,7 @@ async def login(
             outcome="FAILURE",
             actor=user,
             request=request,
-            details="Login blocked because account is deactivated.",
+            details="Blocked sign-in because this account has been deactivated.",
         )
         await db.commit()
         raise HTTPException(
@@ -723,7 +732,7 @@ async def login(
             target_type="user",
             target_id=user.id,
             request=request,
-            details="Direct login (biometric verification temporarily disabled in development).",
+            details="Signed in to the account using email and password.",
         )
         await db.commit()
         return await _issue_direct_login_challenge_response(user, response, db)
@@ -736,6 +745,7 @@ async def login(
         target_type="user",
         target_id=user.id,
         request=request,
+        details="Verified email and password; awaiting facial recognition verification to complete sign-in.",
     )
     await db.commit()
 
@@ -845,7 +855,7 @@ async def google_auth(
             target_type="user",
             target_id=user.id,
             request=request,
-            details="Direct Google login (biometric verification temporarily disabled in development).",
+            details="Signed in to the account using Google Sign-In.",
         )
         await db.commit()
         await db.refresh(user)
@@ -861,6 +871,7 @@ async def google_auth(
         target_type="user",
         target_id=user.id,
         request=request,
+        details="Verified Google account sign-in; awaiting facial recognition verification to complete sign-in.",
     )
     await db.commit()
     await db.refresh(user)
@@ -974,7 +985,7 @@ async def verify_face_login(
             target_type="user",
             target_id=user.id,
             request=request,
-            details=f"Face mismatch (distance={distance:.4f}, threshold={FACE_LOGIN_MATCH_THRESHOLD}).",
+            details="Facial recognition check failed during sign-in because the live capture did not match the enrolled profile.",
         )
         await db.commit()
         raise HTTPException(
@@ -983,7 +994,7 @@ async def verify_face_login(
         )
 
     verify_provider = "faceapi_local"
-    verify_detail = f"Verified face login (distance={distance:.4f})."
+    verify_detail = "Verified identity via facial recognition during sign-in."
     facepp_enabled = bool(settings.FACEPP_API_KEY and settings.FACEPP_API_SECRET)
     if facepp_enabled and (biometric.reference_selfie_b64 or biometric.verification_provider == "facepp"):
         if not biometric.reference_selfie_b64:
@@ -1026,7 +1037,7 @@ async def verify_face_login(
                     target_type="user",
                     target_id=user.id,
                     request=request,
-                    details="Face++ verification failed closed due to upstream service error.",
+                    details="Facial recognition verification could not be completed due to a temporary service interruption.",
                 )
                 await db.commit()
             _raise_on_facepp_failure(face_res, is_enrollment=False)
@@ -1040,7 +1051,7 @@ async def verify_face_login(
                 target_type="user",
                 target_id=user.id,
                 request=request,
-                details=f"Face++ mismatch (confidence={face_res.confidence:.2f}, threshold={face_res.threshold:.2f}).",
+                details="Facial recognition check failed during sign-in because the live capture did not match the enrolled profile.",
             )
             await db.commit()
             raise HTTPException(
@@ -1048,7 +1059,10 @@ async def verify_face_login(
                 detail="Face++ verification failed: live face did not match your enrolled profile.",
             )
         verify_provider = "facepp"
-        verify_detail = f"Verified face login via Face++ (confidence={face_res.confidence:.2f}, distance={distance:.4f})."
+        verify_detail = (
+            f"Verified identity via facial recognition during sign-in "
+            f"with a {face_res.confidence:.1f}% match confidence."
+        )
 
     biometric.verification_provider = verify_provider
     biometric.last_verified_at = datetime.now(timezone.utc)
@@ -1146,7 +1160,10 @@ async def enroll_face_first_login(
         target_type="user",
         target_id=user.id,
         request=request,
-        details=f"Enrolled ID ({new_bio.id_type}) and live face biometric on first login.",
+        details=(
+            f"Enrolled government ID ({format_human_label(new_bio.id_type, fallback='government ID')}) "
+            f"and live facial recognition profile on first sign-in."
+        ),
     )
     await db.commit()
 
@@ -1243,7 +1260,10 @@ async def avail_plan(
         target_type="membership_plan",
         target_id=plan.id,
         request=request,
-        details=f"User requested plan '{plan.name}' (PHP {plan.price_php}) — pending front-desk payment verification.",
+        details=(
+            f"Requested the {plan.name} membership plan ({format_php(plan.price_php)}), "
+            f"pending front-desk payment verification."
+        ),
     )
     await db.commit()
 
@@ -1327,6 +1347,7 @@ async def forgot_password(
         target_type="user",
         target_id=user.id,
         request=request,
+        details=f"Issued a password reset link for {user.email}.",
     )
     await db.commit()
 
@@ -1385,7 +1406,7 @@ async def reset_password(
             target_type="user",
             target_id=user.id if user else None,
             request=request,
-            details="Invalid, expired, or already-used password reset token.",
+            details="Password reset attempt failed because the reset link is invalid, expired, or already used.",
         )
         await db.commit()
         raise HTTPException(
@@ -1410,7 +1431,7 @@ async def reset_password(
             target_type="user",
             target_id=user.id,
             request=request,
-            details="Concurrent or already-used password reset token.",
+            details="Password reset attempt failed because the reset link had already been used.",
         )
         await db.commit()
         raise HTTPException(
@@ -1434,6 +1455,7 @@ async def reset_password(
         target_type="user",
         target_id=user.id,
         request=request,
+        details=f"Completed password reset for {user.email} and revoked previous active sessions.",
     )
     await db.commit()
 

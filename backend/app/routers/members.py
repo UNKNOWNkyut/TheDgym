@@ -356,7 +356,7 @@ async def create_member(
         target_type="member",
         target_id=new_member.id,
         request=request,
-        details=f"Registered member {new_member.member_code} ({new_member.full_name}).",
+        details=f"Registered a new member profile for {new_member.full_name} ({new_member.member_code}).",
     )
     await db.commit()
     read_page_cache.invalidate_prefix("members:", "users:")
@@ -426,6 +426,7 @@ async def update_member(
         target_type="member",
         target_id=member.id,
         request=request,
+        details=f"Updated profile details for {member.full_name} ({member.member_code}).",
     )
     await db.commit()
     read_page_cache.invalidate_prefix("members:", "users:")
@@ -471,7 +472,7 @@ async def deactivate_member(
         target_type="member",
         target_id=member.id,
         request=request,
-        details=f"Deactivated member {member.member_code} ({member.full_name}).",
+        details=f"Deactivated the member profile for {member.full_name} ({member.member_code}).",
     )
     if linked_user is not None:
         if _is_customer_role(linked_user.role) and linked_user.id != current_user.id:
@@ -519,9 +520,9 @@ async def delete_member_permanent(
         target_id=member_id,
         request=request,
         details=(
-            f"Permanently deleted member {member_code} ({member_name}) and linked user account."
+            f"Permanently deleted the member profile for {member_name} ({member_code}) and its linked user account."
             if deleted_linked_user
-            else f"Permanently deleted member {member_code} ({member_name})."
+            else f"Permanently deleted the member profile for {member_name} ({member_code})."
         ),
     )
     await db.commit()
@@ -560,7 +561,7 @@ async def reactivate_member(
         target_type="member",
         target_id=member.id,
         request=request,
-        details=f"Reactivated member {member.member_code} ({member.full_name}).",
+        details=f"Reactivated the member profile for {member.full_name} ({member.member_code}).",
     )
     await db.commit()
     read_page_cache.invalidate_prefix("members:", "users:")

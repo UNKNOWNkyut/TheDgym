@@ -201,6 +201,7 @@ async def send_test_sms(
     result = await send_sms(payload.phone, payload.message)
     digits = "".join(ch for ch in payload.phone if ch.isdigit())
     masked_phone = f"****{digits[-4:]}" if len(digits) >= 4 else "****"
+    sms_outcome_text = "was sent" if result.get("status") == "sent" else "could not be delivered"
     await record_audit_log(
         db,
         action="SMS_TEST_SENT",
@@ -208,7 +209,7 @@ async def send_test_sms(
         actor=current_user,
         target_type="sms",
         request=request,
-        details=f"Test SMS dispatch ({result.get('status', 'unknown')}) to {masked_phone}.",
+        details=f"Test SMS message to {masked_phone} {sms_outcome_text}.",
     )
     await db.commit()
     return result

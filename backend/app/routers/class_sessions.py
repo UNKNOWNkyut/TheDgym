@@ -155,6 +155,8 @@ async def create_class_session(
     session = ClassSession(**session_data)
     db.add(session)
     await db.flush()
+    raw_class_type = session.class_type.value if hasattr(session.class_type, "value") else str(session.class_type)
+    class_label = raw_class_type.replace("_", " ").strip().title()
     await record_audit_log(
         db,
         action="class.created",
@@ -163,7 +165,7 @@ async def create_class_session(
         target_type="class_session",
         target_id=session.id,
         request=request,
-        details=f"Created class session '{session.class_type.value if hasattr(session.class_type, 'value') else session.class_type}' (#{session.id}).",
+        details=f"Scheduled a new {class_label} group class session (#{session.id}).",
     )
     await db.commit()
 
@@ -286,7 +288,7 @@ async def delete_class_session(
         target_type="class_session",
         target_id=session_id,
         request=request,
-        details=f"Deleted class session #{session_id}.",
+        details=f"Deleted group class session #{session_id}.",
     )
     await db.commit()
 
@@ -411,7 +413,7 @@ async def self_enroll_class(
         target_type="class_session",
         target_id=session_id,
         request=request,
-        details=f"Member {member.member_code} enrolled in class #{session_id}.",
+        details=f"{member.full_name} ({member.member_code}) reserved a spot in group class session #{session_id}.",
         commit=True,
     )
     return enrollment
@@ -438,7 +440,7 @@ async def enroll_member(
         target_type="class_session",
         target_id=session_id,
         request=request,
-        details=f"Enrolled {member.member_code} in class #{session_id}.",
+        details=f"Enrolled {member.full_name} ({member.member_code}) into group class session #{session_id}.",
         commit=True,
     )
     return enrollment
@@ -472,7 +474,7 @@ async def self_unenroll_class(
         target_type="class_session",
         target_id=session_id,
         request=request,
-        details=f"Member {member.member_code} cancelled class #{session_id} reservation.",
+        details=f"{member.full_name} ({member.member_code}) cancelled their reservation for group class session #{session_id}.",
     )
     await db.commit()
 
@@ -503,6 +505,6 @@ async def unenroll_member(
         target_type="class_session",
         target_id=session_id,
         request=request,
-        details=f"Removed member #{member_id} from class #{session_id}.",
+        details=f"Removed member #{member_id} from group class session #{session_id}.",
     )
     await db.commit()

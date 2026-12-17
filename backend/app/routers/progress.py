@@ -245,7 +245,7 @@ async def create_member_progress_entry(
         target_type="member",
         target_id=str(member.id),
         request=request,
-        details=f"Logged fitness progress for {member.full_name} ({member.member_code}).",
+        details=f"Logged a fitness progress measurement for {member.full_name} ({member.member_code}).",
     )
     await db.commit()
     await db.refresh(entry)
@@ -312,7 +312,7 @@ async def upsert_member_training_plan(
         target_type="member",
         target_id=str(member.id),
         request=request,
-        details=f"Updated training/meal blueprint for {member.full_name} ({member.member_code}).",
+        details=f"Updated the workout and meal plan for {member.full_name} ({member.member_code}).",
     )
     await db.commit()
     await db.refresh(plan_row)

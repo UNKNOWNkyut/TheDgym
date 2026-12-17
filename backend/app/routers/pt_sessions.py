@@ -44,6 +44,15 @@ from app.schemas.training_and_visits import (
 router = APIRouter(prefix="/api/pt-sessions", tags=["PT Sessions"])
 
 
+def _pt_audit_subject(session: PTSession) -> str:
+    member_text = (
+        f" for {session.member.full_name} ({session.member.member_code})"
+        if session.member is not None
+        else ""
+    )
+    return f"personal training session #{session.id}{member_text}"
+
+
 # Helper Functions
 
 def _format_pt_session(s: PTSession) -> dict:
@@ -272,7 +281,7 @@ async def book_pt_session(
         target_type="pt_session",
         target_id=pt.id,
         request=request,
-        details=f"Member {member.member_code} requested PT with Coach #{payload.trainer_id}.",
+        details=f"{member.full_name} ({member.member_code}) requested a personal training session with Coach {trainer.full_name}.",
     )
     await db.commit()
     await db.refresh(pt)
@@ -345,7 +354,7 @@ async def cancel_my_booking(
         target_type="pt_session",
         target_id=session.id,
         request=request,
-        details=f"Cancelled PT session #{session.id}.",
+        details=f"Cancelled {_pt_audit_subject(session)}.",
     )
     await db.commit()
     loaded = await _load_pt_session(session_id, db)
@@ -390,7 +399,7 @@ async def approve_pt_booking(
         target_type="pt_session",
         target_id=session.id,
         request=request,
-        details=f"Approved PT booking #{session.id}.",
+        details=f"Approved {_pt_audit_subject(session)}.",
     )
 
     await db.commit()
@@ -432,7 +441,7 @@ async def reject_pt_booking(
         target_type="pt_session",
         target_id=session.id,
         request=request,
-        details=f"Rejected PT booking #{session.id}.",
+        details=f"Declined {_pt_audit_subject(session)}.",
     )
 
     await db.commit()
@@ -476,7 +485,7 @@ async def create_pt_session(
         target_type="pt_session",
         target_id=pt.id,
         request=request,
-        details=f"Scheduled PT session #{pt.id} for Member #{payload.member_id}.",
+        details=f"Scheduled personal training session #{pt.id} for {member.full_name} ({member.member_code}).",
     )
     await db.commit()
     await db.refresh(pt)
@@ -743,6 +752,22 @@ async def update_pt_session(
     for key, val in update_data.items():
         setattr(session, key, val)
 
+    pt_field_labels = {
+        "scheduled_at": "schedule",
+        "duration_minutes": "duration",
+        "status": "status",
+        "notes": "member notes",
+        "coach_notes": "coach notes",
+        "rejection_reason": "rejection reason",
+        "trainer_id": "assigned coach",
+        "member_id": "assigned member",
+        "package_id": "package",
+    }
+    changed_fields = [
+        pt_field_labels.get(k, k.replace("_", " "))
+        for k in sorted(update_data.keys())
+    ]
+    changes_suffix = f" ({', '.join(changed_fields)})" if changed_fields else ""
     await record_audit_log(
         db,
         action="booking.pt.updated",
@@ -751,7 +776,7 @@ async def update_pt_session(
         target_type="pt_session",
         target_id=session.id,
         request=request,
-        details=f"Updated PT session #{session.id} ({', '.join(sorted(update_data.keys()))}).",
+        details=f"Updated {_pt_audit_subject(session)}{changes_suffix}.",
     )
     await db.commit()
     loaded = await _load_pt_session(session_id, db)
@@ -779,6 +804,6 @@ async def delete_pt_session(
         target_type="pt_session",
         target_id=session_id,
         request=request,
-        details=f"Deleted PT session #{session_id}.",
+        details=f"Deleted personal training session #{session_id}.",
     )
     await db.commit()
