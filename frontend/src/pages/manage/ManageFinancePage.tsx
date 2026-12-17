@@ -221,7 +221,7 @@ export function ManageFinancePage() {
         description="The DGym financial overview."
       />
 
-      <div className="p-6 md:p-8 max-w-6xl mx-auto font-body space-y-8">
+      <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-7 py-5 md:py-6 font-body space-y-8">
         <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div>
             <h1 className="font-display text-3xl md:text-4xl font-bold tracking-tight text-white">

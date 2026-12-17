@@ -247,7 +247,7 @@ export function ManageOverviewPage() {
     <>
       <SEO title="Management Overview" description="The DGym admin overview panel." />
 
-      <div ref={pageRef} className="p-6 md:p-8 max-w-7xl mx-auto font-body space-y-6">
+      <div ref={pageRef} className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-7 py-5 md:py-6 font-body space-y-6">
         {/* Top Action Header (Capitalio Hierarchy) */}
         <div className="overview-section-reveal flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-white/10">
           <div>

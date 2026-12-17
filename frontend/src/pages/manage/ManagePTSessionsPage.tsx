@@ -439,7 +439,7 @@ export function ManagePTSessionsPage() {
   const done = sessions.filter((s) => s.status === 'completed').length
 
   return (
-    <div ref={containerRef} className="p-6 md:p-8 space-y-8 max-w-6xl mx-auto">
+    <div ref={containerRef} className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-7 py-5 md:py-6 space-y-8">
       <SEO title="PT Sessions" description="Manage personal training sessions at The DGym." noIndex />
       {/* Header */}
       <div className="flex items-start justify-between gap-4">

@@ -13,16 +13,18 @@ type HourlyItem = AnalyticsOverview['hourly_distribution'][number]
 
 interface AnalyticsHourlyMiniChartProps {
   distribution: HourlyItem[]
+  peakHourLabel?: string
   loading?: boolean
   periodLabel?: string
 }
 
 /**
- * Compact monochrome hourly check-in histogram (6 AM - 9 PM) with only the peak
- * bar highlighted in brand crimson and a cursor-following readout tooltip.
+ * Compact monochrome hourly check-in histogram (6 AM - 9 PM) with strictly the
+ * single peak bar highlighted in brand crimson and a cursor-following tooltip.
  */
 export function AnalyticsHourlyMiniChart({
   distribution,
+  peakHourLabel,
   loading = false,
   periodLabel,
 }: AnalyticsHourlyMiniChartProps) {
@@ -34,6 +36,15 @@ export function AnalyticsHourlyMiniChart({
 
   const maxHourlyCount = Math.max(...distribution.map((item) => item.count), 1)
   const hasAnyVisits = distribution.some((item) => item.count > 0)
+  const matchedPeakIdx = hasAnyVisits
+    ? distribution.findIndex((item) => peakHourLabel && item.hour_label === peakHourLabel)
+    : -1
+  const peakIdx =
+    matchedPeakIdx >= 0
+      ? matchedPeakIdx
+      : hasAnyVisits
+        ? distribution.findIndex((item) => item.count === maxHourlyCount)
+        : -1
 
   useGSAP(
     () => {
@@ -77,8 +88,7 @@ export function AnalyticsHourlyMiniChart({
     hoverState !== null && hoverState.idx >= 0 && hoverState.idx < distribution.length
       ? distribution[hoverState.idx]
       : null
-  const activeIsPeak =
-    activeItem !== null && hasAnyVisits && activeItem.count === maxHourlyCount && activeItem.count > 0
+  const activeIsPeak = hoverState !== null && hoverState.idx === peakIdx
 
   const handleMouseMove = (e: MouseEvent<HTMLDivElement>) => {
     const box = containerRef.current
@@ -133,11 +143,11 @@ export function AnalyticsHourlyMiniChart({
         )}
       </CursorTooltip>
 
-      <div className="h-20 w-full flex items-end gap-1">
+      <div className="h-[68px] w-full flex items-end gap-1">
         {distribution.map((item, idx) => {
           const heightPct =
             item.count > 0 ? Math.max(16, Math.round((item.count / maxHourlyCount) * 100)) : 6
-          const isPeak = hasAnyVisits && item.count === maxHourlyCount && item.count > 0
+          const isPeak = idx === peakIdx
           const isHovered = hoverState?.idx === idx
 
           const barToneClass = isPeak
@@ -165,13 +175,10 @@ export function AnalyticsHourlyMiniChart({
       <div className="w-full flex items-center gap-1 mt-1.5 pt-1.5 border-t border-white/[0.08]">
         {distribution.map((item, idx) => {
           const showTick = idx === 0 || idx === distribution.length - 1 || item.hour % 4 === 2
-          const compactHour = item.hour_label
-            .replace(':00 ', '')
-            .replace(' AM', 'a')
-            .replace(' PM', 'p')
+          const compactHour = `${String(item.hour).padStart(2, '0')}:00`
           return (
             <div key={item.hour} className="flex-1 text-center">
-              <span className="font-body text-[10px] text-neutral-400 tabular-nums block truncate">
+              <span className="font-body text-[10px] text-neutral-400 tabular-nums block whitespace-nowrap">
                 {showTick ? compactHour : ''}
               </span>
             </div>

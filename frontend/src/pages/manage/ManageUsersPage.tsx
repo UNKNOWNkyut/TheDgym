@@ -541,7 +541,7 @@ export function ManageUsersPage() {
     <>
       <SEO title="User Management" description="Manage user accounts and assigned roles." />
 
-      <div ref={containerRef} className="p-6 md:p-8 max-w-7xl mx-auto">
+      <div ref={containerRef} className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-7 py-5 md:py-6">
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
           <div>

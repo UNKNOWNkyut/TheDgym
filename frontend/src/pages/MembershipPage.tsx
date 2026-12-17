@@ -99,7 +99,7 @@ export function MembershipPage() {
 
       {/* Plans */}
       <div ref={plansRef} className="container-dgym section-padding">
-        <div className="plan-focus-grid grid grid-cols-1 md:grid-cols-3 gap-5 max-w-5xl mx-auto">
+        <div className="plan-focus-grid grid grid-cols-1 md:grid-cols-3 gap-5">
           {PUBLIC_PLANS.map((plan) => {
             const isUserCurrentPlan = Boolean(
               user?.has_active_membership && user.plan_name?.toLowerCase().includes(plan.name.toLowerCase()),
@@ -175,7 +175,7 @@ export function MembershipPage() {
         </div>
 
         {/* Extended Packages & ID-Verified Discounts */}
-        <div className="max-w-5xl mx-auto mt-16">
+        <div className="mt-16">
           <div className="mb-6">
             <h2 className="font-display text-2xl md:text-3xl font-bold uppercase tracking-tight text-zinc-950 dark:text-white">
               Student, Senior / PWD & Long-Term Rates
@@ -239,7 +239,7 @@ export function MembershipPage() {
         </div>
 
         {/* Facility & Coaching Pillars (Relocated from Home) */}
-        <div className="max-w-5xl mx-auto mt-16">
+        <div className="mt-16">
           <div className="mb-6 flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div>
               <h2 className="font-display text-2xl md:text-3xl font-bold uppercase tracking-tight text-zinc-950 dark:text-white">
@@ -280,7 +280,7 @@ export function MembershipPage() {
         </div>
 
         {/* Official Inclusions, Payment Channels & Policy */}
-        <div className="max-w-5xl mx-auto mt-12 rounded-2xl border border-white/10 bg-surface p-6 md:p-8 grid grid-cols-1 md:grid-cols-2 gap-8">
+        <div className="mt-12 rounded-2xl border border-white/10 bg-surface p-6 md:p-8 grid grid-cols-1 md:grid-cols-2 gap-8">
           <div>
             <p className="text-xs font-semibold uppercase tracking-widest text-zinc-300 mb-3">
               Membership Inclusions

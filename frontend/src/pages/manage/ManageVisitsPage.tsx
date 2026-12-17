@@ -426,7 +426,7 @@ export function ManageVisitsPage() {
   const activeNow = visits.filter((v) => !v.checked_out_at).length
 
   return (
-    <div ref={containerRef} className="p-6 md:p-8 space-y-6 max-w-6xl mx-auto font-body">
+    <div ref={containerRef} className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-7 py-5 md:py-6 space-y-6 font-body">
       <SEO title="Visits & Keycards" description="Manage gym check-ins and NFC keycard access." noIndex />
       {/* Header */}
       <div>

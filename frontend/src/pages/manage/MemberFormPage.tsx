@@ -107,7 +107,7 @@ export function MemberFormPage() {
     <>
       <SEO title="Register Member" description="Add a new gym member to The DGym." />
 
-      <div ref={formRef} className="p-6 md:p-8 max-w-3xl mx-auto">
+      <div ref={formRef} className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-7 py-5 md:py-6">
         {/* Header */}
         <div className="flex items-center gap-4 mb-8">
           <Link to="/manage/members" className="text-neutral-400 hover:text-white transition-colors">

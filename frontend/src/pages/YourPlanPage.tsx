@@ -424,7 +424,7 @@ function YourPlanWorkspace({
       />
 
       {isVerifiedMember && userPlan ? (
-        <div className="p-6 md:p-8 max-w-7xl mx-auto space-y-8 animate-fade-in text-white">
+        <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-7 py-5 md:py-6 space-y-8 animate-fade-in text-white">
           {/* HEADER & QUICK ACTIONS */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-white/10">
             <div>

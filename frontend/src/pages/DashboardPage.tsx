@@ -404,7 +404,7 @@ function MemberPortalDashboard({ user }: MemberPortalProps) {
       />
 
       {/* Main Container */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      <main className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-7 py-5 md:py-6 space-y-8">
         {/* Athlete Profile Welcome Header */}
         <div className="member-reveal flex flex-col sm:flex-row sm:items-center justify-between gap-6 pb-6 border-b border-white/10">
           <div className="flex items-start gap-4 min-w-0 flex-1">

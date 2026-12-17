@@ -172,7 +172,7 @@ export function ManagePlansPage() {
     <>
       <SEO title="Membership Plans" description="Configure gym tiers and pricing." />
 
-      <div ref={containerRef} className="p-6 md:p-8 max-w-7xl mx-auto">
+      <div ref={containerRef} className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-7 py-5 md:py-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
           <div>
             <h1 className="font-display text-3xl md:text-4xl font-black uppercase tracking-tight text-white">

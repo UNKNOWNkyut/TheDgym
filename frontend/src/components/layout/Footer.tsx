@@ -27,7 +27,7 @@ export function Footer() {
       }`}
       role="contentinfo"
     >
-      <div className="max-w-[1440px] mx-auto px-6 sm:px-8">
+      <div className="max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-7">
         <div
           className={`border-t pt-8 flex flex-col lg:flex-row lg:items-center justify-between gap-8 ${
             isLight ? 'border-zinc-300' : 'border-white/15'

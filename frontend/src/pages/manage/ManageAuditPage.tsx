@@ -126,7 +126,7 @@ export function ManageAuditPage() {
   }
 
   return (
-    <div ref={containerRef} className="p-6 md:p-8 max-w-7xl mx-auto space-y-6">
+    <div ref={containerRef} className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-7 py-5 md:py-6 space-y-6">
       <SEO title="Audit Trail" description="System-wide security and operational audit logs." noIndex />
 
       {/* Header */}

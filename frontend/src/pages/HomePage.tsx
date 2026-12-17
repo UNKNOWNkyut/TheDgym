@@ -289,7 +289,7 @@ export function HomePage() {
       </section>
 
       {/* 2. PHILOSOPHY — Stacked Interactive Deck & Numbered Pillars (Screenshot 2) */}
-      <section id="philosophy" className="overflow-x-clip py-24 md:py-32 px-6 sm:px-8 max-w-[1360px] mx-auto">
+      <section id="philosophy" className="overflow-x-clip py-24 md:py-32 px-4 sm:px-6 lg:px-7 max-w-[1680px] mx-auto">
         <CinemaHeading
           title="We Build Real Strength"
           isLight={isLight}
@@ -349,7 +349,7 @@ export function HomePage() {
       </section>
 
       {/* 3. FLAGSHIP FLOOR — Shutter Edge Mirror Showcase (Screenshot 3) */}
-      <section id="floor" className="overflow-x-clip py-24 md:py-32 px-6 sm:px-8 max-w-[1360px] mx-auto">
+      <section id="floor" className="overflow-x-clip py-24 md:py-32 px-4 sm:px-6 lg:px-7 max-w-[1680px] mx-auto">
         <CinemaHeading
           title="Strength Floor"
           isLight={isLight}
@@ -366,7 +366,7 @@ export function HomePage() {
       </section>
 
       {/* 4. TEAM & COMMUNITY — Viewfinder Curtain Photo + Portfolio Works Hover Rows (Screenshot 4) */}
-      <section id="team" className="py-24 md:py-32 px-6 sm:px-8 max-w-[1360px] mx-auto space-y-14">
+      <section id="team" className="py-24 md:py-32 px-4 sm:px-6 lg:px-7 max-w-[1680px] mx-auto space-y-14">
         <CinemaHeading
           title="Join Us"
           description="Train alongside dedicated coaches built to push technique, accountability, and longevity."
@@ -460,7 +460,7 @@ export function HomePage() {
       </section>
 
       {/* 5. COMPACT EDITORIAL FAQ */}
-      <section id="faq" className="py-20 md:py-28 px-6 sm:px-8 max-w-[1360px] mx-auto">
+      <section id="faq" className="py-20 md:py-28 px-4 sm:px-6 lg:px-7 max-w-[1680px] mx-auto">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start pt-4">
           <div className="lg:col-span-4 space-y-2">
             <h3 className={`font-display text-2xl sm:text-3xl font-bold uppercase ${isLight ? 'text-zinc-900' : 'text-white'}`}>
@@ -508,7 +508,7 @@ export function HomePage() {
       </section>
 
       {/* 6. CONTACT INQUIRY — Minimalist Line Inputs & Pill Submit (Screenshot 6: DROP US A LINE!) */}
-      <section id="contact" className="py-24 md:py-32 px-6 sm:px-8 max-w-[1360px] mx-auto">
+      <section id="contact" className="py-24 md:py-32 px-4 sm:px-6 lg:px-7 max-w-[1680px] mx-auto">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
           {/* Left Giant Display Title & Facility Details */}
           <div className="lg:col-span-5 space-y-8">

@@ -310,7 +310,7 @@ export function ManagementLayout() {
           />
         </div>
 
-        <header className="relative z-30 shrink-0 flex items-center justify-between px-4 md:px-8 py-3.5 border-b border-white/10 bg-background/90 backdrop-blur-md">
+        <header className="relative z-30 shrink-0 flex items-center justify-between px-4 sm:px-6 lg:px-7 py-3.5 border-b border-white/10 bg-background/90 backdrop-blur-md">
           <div className="flex items-center gap-3">
             <button
               ref={menuButtonRef}

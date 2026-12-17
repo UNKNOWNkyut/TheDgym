@@ -131,7 +131,7 @@ export function MemberDetailPage() {
 
   if (loading) {
     return (
-      <div className="p-6 md:p-8 max-w-4xl mx-auto">
+      <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-7 py-5 md:py-6">
         <div className="animate-pulse space-y-4">
           <div className="h-6 bg-white/5 rounded w-1/4" />
           <div className="h-10 bg-white/5 rounded w-1/2" />
@@ -147,7 +147,7 @@ export function MemberDetailPage() {
 
   if (error || !member) {
     return (
-      <div className="p-6 md:p-8 max-w-4xl mx-auto">
+      <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-7 py-5 md:py-6">
         <div className="p-6 rounded-xl border border-red/30 bg-red/10 text-red">
           {error || 'Member not found.'}
         </div>
@@ -164,7 +164,7 @@ export function MemberDetailPage() {
     <>
       <SEO title={`${member.full_name} — Member`} description={`Member profile for ${member.full_name} at The DGym.`} />
 
-      <div ref={containerRef} className="p-6 md:p-8 max-w-4xl mx-auto">
+      <div ref={containerRef} className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-7 py-5 md:py-6">
         {/* Back */}
         <Link to={backTo} className="inline-flex items-center gap-2 text-sm text-neutral-400 hover:text-white transition-colors mb-6">
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

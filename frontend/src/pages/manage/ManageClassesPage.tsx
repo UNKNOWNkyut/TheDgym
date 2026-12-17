@@ -516,7 +516,7 @@ export function ManageClassesPage() {
   const totalEnrolled = sessions.reduce((acc, s) => acc + s.enrolled_count, 0)
 
   return (
-    <div ref={containerRef} className="p-6 md:p-8 space-y-8 max-w-5xl mx-auto">
+    <div ref={containerRef} className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-7 py-5 md:py-6 space-y-8">
       <SEO title="Classes" description="Manage group fitness classes at The DGym." noIndex />
       {/* Header */}
       <div className="flex items-start justify-between gap-4">

@@ -564,8 +564,8 @@ export function TrainerDashboard() {
   );
 
   return (
-    <div ref={containerRef} className="min-h-screen bg-background text-white p-4 sm:p-6 lg:p-8 font-body">
-      <div className="max-w-7xl mx-auto space-y-6">
+    <div ref={containerRef} className="min-h-screen bg-background text-white px-4 sm:px-6 lg:px-7 py-5 md:py-6 font-body">
+      <div className="w-full max-w-[1680px] mx-auto space-y-6">
         {/* Top Action Header (Capitalio Hierarchy) */}
         <div className="trainer-reveal flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-white/10">
           <div>

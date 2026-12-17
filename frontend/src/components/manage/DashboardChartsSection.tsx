@@ -354,6 +354,7 @@ export function DashboardChartsSection({
           secondaryColor={chartConfig.secondaryColor}
           tertiaryColor={chartConfig.tertiaryColor}
           secondaryDashed={chartConfig.secondaryDashed}
+          multiAreaFill
           formatValue={chartConfig.formatValue}
           formatCompact={chartConfig.formatCompact}
           tooltipSummary={chartConfig.tooltipSummary}

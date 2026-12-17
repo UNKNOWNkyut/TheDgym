@@ -356,7 +356,7 @@ export function MemberSettingsPage() {
       <div className="portal-shell min-h-screen bg-background text-white transition-colors duration-300">
         {/* TOP HEADER */}
         <header className="border-b border-white/8 bg-surface/95 backdrop-blur">
-          <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 md:px-8">
+          <div className="w-full mx-auto flex max-w-[1680px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-7 py-4">
             <div className="flex items-center gap-3">
               <button
                 type="button"
@@ -398,7 +398,7 @@ export function MemberSettingsPage() {
         </header>
 
         {/* PAGE CONTENT */}
-        <main className="mx-auto max-w-5xl px-4 py-8 md:px-8 md:py-12">
+        <main className="w-full mx-auto max-w-[1680px] px-4 sm:px-6 lg:px-7 py-6 md:py-8">
           {/* TITLE */}
           <div className="mb-8">
             <h1 className="font-display text-4xl font-black uppercase tracking-tight md:text-5xl">
