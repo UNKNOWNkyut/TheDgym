@@ -126,7 +126,7 @@ export function FinanceMonthlyChart({
 
       if (prefersReducedMotion()) {
         if (bars.length) gsap.set(bars, { scaleY: 1 })
-        if (clipRect) gsap.set(clipRect, { attr: { width: plotW + 20 } })
+        if (clipRect) gsap.set(clipRect, { clearProps: 'transform' })
         return
       }
 
@@ -146,11 +146,12 @@ export function FinanceMonthlyChart({
       if (clipRect) {
         gsap.fromTo(
           clipRect,
-          { attr: { width: 0 } },
+          { scaleX: 0, svgOrigin: '0 0' },
           {
-            attr: { width: plotW + 20 },
+            scaleX: 1,
             duration: 0.74,
             ease: 'power3.out',
+            clearProps: 'transform',
           },
         )
       }
@@ -158,13 +159,15 @@ export function FinanceMonthlyChart({
     { scope: wrapRef, dependencies: [activeYear, data.length, hasActivity] },
   )
 
+  const safeNum = (n: number) => (Number.isFinite(n) ? n : 0)
   const maxTopVal = Math.max(
     1,
-    ...data.map((d) => Math.max(d.revenue, d.expenses, d.net_income)),
+    ...data.map((d) => Math.max(safeNum(d.revenue), safeNum(d.expenses), safeNum(d.net_income))),
   )
-  const minNetVal = Math.min(0, ...data.map((d) => d.net_income))
+  const minNetVal = Math.min(0, ...data.map((d) => safeNum(d.net_income)))
   const valueSpan = Math.max(1, maxTopVal - minNetVal)
-  const yOf = (val: number) => padTop + ((maxTopVal - val) / valueSpan) * plotH
+  const yOf = (val: number) =>
+    clamp(padTop + ((maxTopVal - safeNum(val)) / valueSpan) * plotH, padTop, padTop + plotH)
   const zeroY = yOf(0)
 
   const tickValues =
@@ -287,9 +290,9 @@ export function FinanceMonthlyChart({
           <clipPath id={clipId}>
             <rect
               ref={lineClipRectRef}
-              x={padLeft - 8}
+              x={0}
               y={0}
-              width={plotW + 20}
+              width={width}
               height={height}
             />
           </clipPath>

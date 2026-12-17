@@ -570,10 +570,8 @@ export function ManageFinancePage() {
                           </TableCell>
                           <TableCell className="!py-3 text-right whitespace-nowrap">
                             <span
-                              className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
-                                d.net_income >= 0
-                                  ? 'bg-success-surface text-emerald-300 border-emerald-500/35'
-                                  : 'bg-danger/15 text-red-300 border-danger/35'
+                              className={`text-xs font-semibold tabular-nums ${
+                                d.net_income >= 0 ? 'text-emerald-300' : 'text-red-300'
                               }`}
                             >
                               {marginPct}%
