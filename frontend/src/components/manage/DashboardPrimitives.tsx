@@ -187,6 +187,8 @@ interface PerformanceAreaChartProps {
   animateKey?: string | number
   emptyMessage?: string
   loading?: boolean
+  multiAreaFill?: boolean
+  hideLegend?: boolean
 }
 
 const SUMMARY_TONE_CLASSES: Record<'emerald' | 'red' | 'amber' | 'neutral', string> = {
@@ -211,6 +213,8 @@ export function PerformanceAreaChart({
   animateKey,
   emptyMessage = 'No activity recorded for the selected period.',
   loading = false,
+  multiAreaFill = false,
+  hideLegend = false,
 }: PerformanceAreaChartProps) {
   const uid = useId().replace(/:/g, '_')
   const gradId = `area_${uid}`
@@ -334,7 +338,7 @@ export function PerformanceAreaChart({
       : []),
   ]
 
-  const primaryArea = !hasTertiary
+  const primaryArea = !multiAreaFill && !hasTertiary
     ? buildSmoothAreaPath(seriesList[0].coords, baselineY, padTop)
     : ''
 
@@ -443,10 +447,26 @@ export function PerformanceAreaChart({
           aria-label={`${seriesList.map((s) => s.label).join(', ')} performance chart`}
         >
           <defs>
-            <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={primaryColor} stopOpacity="0.26" />
-              <stop offset="100%" stopColor={primaryColor} stopOpacity="0.0" />
-            </linearGradient>
+            {multiAreaFill ? (
+              seriesList.map((series) => (
+                <linearGradient
+                  key={series.key}
+                  id={`${gradId}_${series.key}`}
+                  x1="0"
+                  y1="0"
+                  x2="0"
+                  y2="1"
+                >
+                  <stop offset="0%" stopColor={series.color} stopOpacity="0.18" />
+                  <stop offset="100%" stopColor={series.color} stopOpacity="0.0" />
+                </linearGradient>
+              ))
+            ) : (
+              <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={primaryColor} stopOpacity="0.26" />
+                <stop offset="100%" stopColor={primaryColor} stopOpacity="0.0" />
+              </linearGradient>
+            )}
             <clipPath id={clipId}>
               <rect
                 ref={revealRectRef}
@@ -484,7 +504,17 @@ export function PerformanceAreaChart({
 
           {/* Left-to-right animated Area & Curves */}
           <g clipPath={`url(#${clipId})`}>
-            {primaryArea && <path d={primaryArea} fill={`url(#${gradId})`} />}
+            {multiAreaFill
+              ? [...seriesList]
+                  .reverse()
+                  .map((series) => (
+                    <path
+                      key={`${series.key}-area`}
+                      d={buildSmoothAreaPath(series.coords, baselineY, padTop)}
+                      fill={`url(#${gradId}_${series.key})`}
+                    />
+                  ))
+              : primaryArea && <path d={primaryArea} fill={`url(#${gradId})`} />}
             {[...seriesList].reverse().map((series) => (
               <path
                 key={series.key}
@@ -540,14 +570,16 @@ export function PerformanceAreaChart({
           ))}
         </div>
 
-        <div className="flex items-center flex-wrap gap-3.5 shrink-0 font-body text-xs text-neutral-300">
-          {seriesList.map((series) => (
-            <span key={series.key} className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-xs" style={{ backgroundColor: series.color }} />
-              <span>{series.label}</span>
-            </span>
-          ))}
-        </div>
+        {!hideLegend && (
+          <div className="flex items-center flex-wrap gap-3.5 shrink-0 font-body text-xs text-neutral-300">
+            {seriesList.map((series) => (
+              <span key={series.key} className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-xs" style={{ backgroundColor: series.color }} />
+                <span>{series.label}</span>
+              </span>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   )
@@ -577,6 +609,7 @@ interface AllocationDonutCardProps {
   loading?: boolean
   emptyMessage?: string
   footerContent?: ReactNode
+  bottomFooter?: ReactNode
 }
 
 const BADGE_TONE_CLASSES: Record<'emerald' | 'amber' | 'red' | 'neutral', string> = {
@@ -599,6 +632,7 @@ export function AllocationDonutCard({
   loading = false,
   emptyMessage = 'No breakdown data recorded yet.',
   footerContent,
+  bottomFooter,
 }: AllocationDonutCardProps) {
   const cardRef = useRef<HTMLDivElement>(null)
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null)
@@ -868,6 +902,7 @@ export function AllocationDonutCard({
                 })}
               </div>
             )}
+            {bottomFooter}
           </div>
         )}
       </Card>

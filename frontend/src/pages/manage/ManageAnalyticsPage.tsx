@@ -3,8 +3,9 @@ import { AnimatePresence } from 'framer-motion'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { useGSAP } from '@gsap/react'
-import { Pause, Play, RefreshCw } from 'lucide-react'
+import { ArrowRight, Pause, Play, RefreshCw } from 'lucide-react'
 import { api } from '@/services/api'
+import { AnimatedCounter } from '@/components/ui/AnimatedCounter'
 import { CollapsibleTablePreview } from '@/components/ui/CollapsibleTablePreview'
 import {
   AnimatedTableRow,
@@ -16,7 +17,14 @@ import {
   TableRow,
 } from '@/components/ui/animated-table-rows'
 import { SEO } from '@/components/ui/SEO'
+import { AnalyticsHourlyMiniChart } from '@/components/manage/AnalyticsHourlyMiniChart'
 import { AnalyticsMemberModal } from '@/components/manage/AnalyticsMemberModal'
+import {
+  AllocationDonutCard,
+  PerformanceAreaChart,
+  type DonutSegment,
+  type PerformancePoint,
+} from '@/components/manage/DashboardPrimitives'
 import { MemberBehaviorModal } from '@/components/manage/MemberBehaviorModal'
 import { DateRangeFilterBar } from '@/components/manage/DateRangeFilterBar'
 import {
@@ -26,8 +34,6 @@ import {
 } from '@/components/manage/dateFilterUtils'
 import { useAnalyticsLiveSync } from '@/hooks/useAnalyticsLiveSync'
 import { prefersReducedMotion } from '@/utils/motion'
-
-gsap.registerPlugin(ScrollTrigger)
 import type {
   AnalyticsOverview,
   ChurnOverview,
@@ -36,8 +42,47 @@ import type {
   RetentionStrategy,
 } from '@/types/auth'
 
+gsap.registerPlugin(ScrollTrigger)
+
+interface RetentionStatusMeta {
+  label: string
+  textClass: string
+  dotClass: string
+  tone: 'emerald' | 'amber' | 'red'
+  pulse: boolean
+}
+
+function getRetentionStatusMeta(pct: number): RetentionStatusMeta {
+  if (pct >= 75) {
+    return {
+      label: 'Healthy',
+      textClass: 'text-emerald-400',
+      dotClass: 'bg-emerald-400',
+      tone: 'emerald',
+      pulse: false,
+    }
+  }
+  if (pct >= 50) {
+    return {
+      label: 'Moderate',
+      textClass: 'text-amber-400',
+      dotClass: 'bg-amber-400',
+      tone: 'amber',
+      pulse: true,
+    }
+  }
+  return {
+    label: 'Attention Needed',
+    textClass: 'text-red-400',
+    dotClass: 'bg-red-400',
+    tone: 'red',
+    pulse: true,
+  }
+}
+
 export function ManageAnalyticsPage() {
   const containerRef = useRef<HTMLDivElement>(null)
+  const rosterRef = useRef<HTMLDivElement>(null)
   const requestSeqRef = useRef(0)
   const markSyncedRef = useRef<() => void>(() => {})
 
@@ -265,30 +310,58 @@ export function ManageAnalyticsPage() {
     return matchesFilter && matchesSearch
   })
 
-  // Max count for hourly chart scaling
-  const maxHourlyCount = Math.max(
-    ...(analytics?.hourly_distribution.map((h) => h.count) || [1]),
-    1,
-  )
+  const totalAssessed = churn?.total_members_assessed ?? 0
+  const lowCount = churn?.low_risk_count ?? 0
+  const medCount = churn?.medium_risk_count ?? 0
+  const highCount = churn?.high_risk_count ?? 0
+  const lowSharePct = totalAssessed > 0 ? Math.round((lowCount / totalAssessed) * 100) : 0
+  const medSharePct = totalAssessed > 0 ? Math.round((medCount / totalAssessed) * 100) : 0
+  const highSharePct = totalAssessed > 0 ? Math.round((highCount / totalAssessed) * 100) : 0
 
   const retentionPct = churn?.overall_retention_rate_pct ?? 0
-  const isHealthy = retentionPct >= 75
-  const isWarning = retentionPct >= 50 && retentionPct < 75
-  const retentionStatusLabel = isHealthy
-    ? 'Healthy'
-    : isWarning
-      ? 'Moderate'
-      : 'Attention Needed'
-  const retentionStatusColor = isHealthy
-    ? 'text-emerald-400'
-    : isWarning
-      ? 'text-amber-400'
-      : 'text-red-400'
-  const retentionDotColor = isHealthy
-    ? 'bg-emerald-400'
-    : isWarning
-      ? 'bg-amber-400'
-      : 'bg-red-400'
+  const retentionStatus = getRetentionStatusMeta(retentionPct)
+  const periodLabel = analytics?.period_label ?? dateFilter.label
+  const attendanceGrowthPct = analytics?.attendance_growth_pct ?? 0
+  const growthPrefix = attendanceGrowthPct > 0 ? '+' : ''
+
+  const riskTrendPoints: PerformancePoint[] = (analytics?.risk_tier_trend ?? []).map((pt) => ({
+    label: pt.label,
+    primary: pt.low_risk,
+    secondary: pt.medium_risk,
+    tertiary: pt.high_risk,
+  }))
+
+  const riskSegments: DonutSegment[] = [
+    {
+      label: 'Low Risk',
+      displayValue: `${lowCount}`,
+      numericValue: lowCount,
+      pct: lowSharePct,
+      color: '#10B981',
+    },
+    {
+      label: 'Medium Risk',
+      displayValue: `${medCount}`,
+      numericValue: medCount,
+      pct: medSharePct,
+      color: '#F59E0B',
+    },
+    {
+      label: 'High Risk',
+      displayValue: `${highCount}`,
+      numericValue: highCount,
+      pct: highSharePct,
+      color: '#E50913',
+    },
+  ]
+
+  const handleInspectHighRiskQueue = () => {
+    setRiskFilter('HIGH')
+    rosterRef.current?.scrollIntoView({
+      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+      block: 'start',
+    })
+  }
 
   const liveBadge =
     connectionState === 'live'
@@ -329,10 +402,10 @@ export function ManageAnalyticsPage() {
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-white/10 pb-6">
         <div>
           <h1 className="font-display text-3xl md:text-4xl font-bold uppercase tracking-tight text-white">
-            Retention &amp; Analytics
+            Analytics &amp; Churn
           </h1>
           <p className="text-sm text-neutral-300 max-w-2xl mt-1">
-            Real-time facility attendance velocity, peak dwell monitoring, and predictive XGBoost member churn classification.
+            Facility attendance telemetry and predictive XGBoost member retention intelligence.
           </p>
         </div>
 
@@ -378,248 +451,252 @@ export function ManageAnalyticsPage() {
       {/* Synchronized Period Filter Bar */}
       <DateRangeFilterBar value={dateFilter} onChange={handleDateFilterChange} />
 
-      {/* Top Executive KPIs */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* KPI 1: Retention Health Rate */}
-        <div className="analytics-card p-5 rounded-xl border border-white/[0.08] bg-transparent hover:border-white/20 transition-all">
-          <span className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">
-            Overall Retention Rate
-          </span>
-          <div className="flex items-baseline gap-2.5 mt-2">
-            <span className="font-display text-3xl font-bold text-white tabular-nums">
-              {churn?.overall_retention_rate_pct ?? '--'}%
-            </span>
-            <span className={`text-xs font-semibold flex items-center gap-1.5 ${retentionStatusColor}`}>
-              <span
-                className={`inline-block w-1.5 h-1.5 rounded-full ${retentionDotColor} ${!isHealthy ? 'animate-pulse' : ''}`}
-              />
-              {retentionStatusLabel}
-            </span>
-          </div>
-          <span className="text-xs text-neutral-400 block mt-2">
-            Based on {churn?.total_members_assessed ?? 0} active &amp; historical profiles
-          </span>
-        </div>
-
-        {/* KPI 2: At-Risk Attention Alert */}
-        <div className="analytics-card p-5 rounded-xl border border-red/25 bg-transparent hover:border-red/45 transition-all">
-          <span className="text-xs uppercase tracking-wider text-red-400 font-semibold">
-            High Churn Risk
-          </span>
-          <div className="flex items-baseline gap-2 mt-2">
-            <span className="font-display text-3xl font-bold text-red-400 tabular-nums">
-              {churn?.high_risk_count ?? '--'}
-            </span>
-            <span className="text-xs font-medium text-red-300">Athletes</span>
-          </div>
-          <span className="text-xs text-neutral-400 block mt-2">
-            Predicted probability &gt; 70% of dropping out
-          </span>
-        </div>
-
-        {/* KPI 3: Average Dwell Duration */}
-        <div className="analytics-card p-5 rounded-xl border border-white/[0.08] bg-transparent hover:border-white/20 transition-all">
-          <span className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">
-            Avg Session Dwell Time
-          </span>
-          <div className="flex items-baseline gap-2 mt-2">
-            <span className="font-display text-3xl font-bold text-white tabular-nums">
-              {analytics?.average_dwell_minutes ?? '--'}
-            </span>
-            <span className="text-xs font-medium text-neutral-300">Minutes</span>
-          </div>
-          <span className="text-xs text-neutral-400 block mt-2">
-            {analytics?.period_label ?? dateFilter.label} physical check-in to checkout
-          </span>
-        </div>
-
-        {/* KPI 4: Peak Hours */}
-        <div className="analytics-card p-5 rounded-xl border border-white/[0.08] bg-transparent hover:border-white/20 transition-all">
-          <span className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">
-            Peak Facility Density
-          </span>
-          <div className="flex items-baseline gap-2 mt-2">
-            <span className="font-display text-2xl font-bold text-amber-400 tabular-nums">
-              {analytics?.peak_hour ?? 'N/A'}
-            </span>
-          </div>
-          <span className="text-xs text-neutral-400 block mt-2 tabular-nums">
-            Period visits: {analytics?.total_visits_this_month ?? 0} (
-            {analytics?.attendance_growth_pct ?? 0}% vs prior)
-          </span>
-        </div>
-      </div>
-
-      {/* Visual Graphs: Peak Density & Risk Breakdown */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Hourly Check-In Density Bar Chart */}
-        <div className="analytics-card lg:col-span-2 p-6 rounded-xl border border-white/[0.08] bg-transparent flex flex-col justify-between">
-          <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-4">
-            <div>
-              <span className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">
-                Facility Traffic Pattern ({analytics?.period_label ?? dateFilter.label})
+      {/* Row 1: Asymmetric 3-Module Swiss Bento */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+        {/* Module 1: Retention Index & Proportional Cohort Bar */}
+        <div className="analytics-card lg:col-span-5 p-5 sm:p-6 rounded-xl border border-white/[0.08] bg-transparent hover:border-white/20 transition-colors flex flex-col justify-between gap-5">
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-[11px] uppercase tracking-widest text-neutral-400 font-semibold">
+                Retention Index
               </span>
-              <h3 className="text-base font-bold text-white mt-0.5">
-                Hourly Check-in Distribution (6 AM – 9 PM)
-              </h3>
-            </div>
-            <span className="text-xs text-neutral-400">
-              Peak: <strong className="text-white">{analytics?.peak_hour ?? 'N/A'}</strong>
-            </span>
-          </div>
-
-          {/* Bar Chart Container */}
-          <div className="h-48 w-full pt-4 flex flex-col justify-end">
-            <div className="h-36 w-full flex items-end gap-1.5 sm:gap-2">
-              {analytics?.hourly_distribution.map((item) => {
-                const heightPct =
-                  item.count > 0 ? Math.max(12, Math.round((item.count / maxHourlyCount) * 100)) : 4
-                const isPeak = item.count === maxHourlyCount && item.count > 0
-                return (
-                  <div
-                    key={item.hour}
-                    className="flex-1 h-full flex flex-col justify-end items-center group relative cursor-pointer"
-                  >
-                    {/* Tooltip */}
-                    <div className="opacity-0 group-hover:opacity-100 transition-all duration-150 absolute -top-8 bg-background border border-white/20 text-white text-xs px-2 py-0.5 rounded shadow-lg pointer-events-none z-20 whitespace-nowrap">
-                      <span className="text-neutral-300">{item.hour_label}:</span>{' '}
-                      <strong className="text-red-400 tabular-nums">{item.count}</strong>{' '}
-                      check-in{item.count !== 1 ? 's' : ''}
-                    </div>
-
-                    {/* Bar */}
-                    <div
-                      style={{ height: `${heightPct}%` }}
-                      className={`w-full rounded-t transition-all duration-300 ${
-                        isPeak
-                          ? 'bg-red shadow-[0_0_14px_rgba(229,9,19,0.65)]'
-                          : item.count > 0
-                            ? 'bg-white/30 group-hover:bg-red/80'
-                            : 'bg-white/10 group-hover:bg-white/20'
-                      }`}
-                    />
-                  </div>
-                )
-              })}
+              <span className={`text-xs font-semibold inline-flex items-center gap-1.5 ${retentionStatus.textClass}`}>
+                <span
+                  className={`inline-block w-1.5 h-1.5 rounded-full ${retentionStatus.dotClass} ${retentionStatus.pulse ? 'animate-pulse' : ''}`}
+                />
+                {retentionStatus.label}
+              </span>
             </div>
 
-            {/* X-Axis Labels */}
-            <div className="w-full flex items-center gap-1.5 sm:gap-2 mt-2 pt-2 border-t border-white/10">
-              {analytics?.hourly_distribution.map((item) => (
-                <div key={item.hour} className="flex-1 text-center">
-                  <span className="text-[11px] text-neutral-400 block truncate">
-                    {item.hour % 2 === 0 ? item.hour_label.replace(' ', '') : ''}
-                  </span>
-                </div>
-              ))}
+            <div className="flex items-baseline gap-3">
+              {isLoading && !churn ? (
+                <span className="font-display text-4xl font-bold text-white tabular-nums">--%</span>
+              ) : (
+                <AnimatedCounter
+                  value={retentionPct}
+                  format={(n) => `${n.toFixed(1)}%`}
+                  className="font-display text-4xl sm:text-5xl font-bold text-white tracking-tight"
+                />
+              )}
             </div>
-          </div>
-        </div>
 
-        {/* Churn Risk Ratio Breakdown Card */}
-        <div className="analytics-card p-6 rounded-xl border border-white/[0.08] bg-transparent flex flex-col justify-between">
-          <div>
-            <span className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">
-              XGBoost Classification
-            </span>
-            <h3 className="text-base font-bold text-white mt-0.5">
-              Member Risk Distribution
-            </h3>
-            <p className="text-xs text-neutral-400 mt-1">
-              Active members segmented by churn vulnerability index.
+            <p className="text-xs text-neutral-400">
+              Based on <span className="text-neutral-200 font-medium tabular-nums">{totalAssessed}</span> active &amp; historical profiles
             </p>
           </div>
 
-          <div className="space-y-4 my-6">
-            {/* Low Risk */}
-            <div>
-              <div className="flex justify-between text-xs mb-1.5">
-                <span className="text-emerald-400 font-semibold flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                  Low Risk (&le; 40%)
-                </span>
-                <span className="text-white font-bold tabular-nums">
-                  {churn?.low_risk_count ?? 0}
-                </span>
-              </div>
-              <div className="h-2 w-full rounded-full bg-white/10 overflow-hidden">
+          <div className="space-y-2 pt-1">
+            <div
+              className="h-2 w-full rounded-full bg-white/10 overflow-hidden flex gap-0.5"
+              role="img"
+              aria-label={`Risk cohort proportions: Low ${lowSharePct}%, Medium ${medSharePct}%, High ${highSharePct}%`}
+            >
+              {lowCount > 0 && (
                 <div
-                  style={{
-                    width: `${
-                      churn?.total_members_assessed
-                        ? (churn.low_risk_count / churn.total_members_assessed) * 100
-                        : 0
-                    }%`,
-                  }}
-                  className="h-full bg-emerald-500 rounded-full"
+                  style={{ width: `${(lowCount / Math.max(totalAssessed, 1)) * 100}%` }}
+                  className="h-full bg-emerald-500 transition-all duration-500"
                 />
-              </div>
+              )}
+              {medCount > 0 && (
+                <div
+                  style={{ width: `${(medCount / Math.max(totalAssessed, 1)) * 100}%` }}
+                  className="h-full bg-amber-500 transition-all duration-500"
+                />
+              )}
+              {highCount > 0 && (
+                <div
+                  style={{ width: `${(highCount / Math.max(totalAssessed, 1)) * 100}%` }}
+                  className="h-full bg-red transition-all duration-500"
+                />
+              )}
             </div>
 
-            {/* Medium Risk */}
-            <div>
-              <div className="flex justify-between text-xs mb-1.5">
-                <span className="text-amber-400 font-semibold flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-amber-400" />
-                  Medium Risk (40%–70%)
-                </span>
-                <span className="text-white font-bold tabular-nums">
-                  {churn?.medium_risk_count ?? 0}
-                </span>
-              </div>
-              <div className="h-2 w-full rounded-full bg-white/10 overflow-hidden">
-                <div
-                  style={{
-                    width: `${
-                      churn?.total_members_assessed
-                        ? (churn.medium_risk_count / churn.total_members_assessed) * 100
-                        : 0
-                    }%`,
-                  }}
-                  className="h-full bg-amber-500 rounded-full"
-                />
-              </div>
+            <div className="flex items-center justify-between gap-2 text-[11px] font-medium tabular-nums text-neutral-400">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                <span>Low</span>
+                <strong className="text-white">{lowCount}</strong>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                <span>Med</span>
+                <strong className="text-white">{medCount}</strong>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-red" />
+                <span>High</span>
+                <strong className="text-white">{highCount}</strong>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Module 2: High-Risk Anomaly Callout (Crimson Reserved) */}
+        <div className="analytics-card lg:col-span-3 p-5 sm:p-6 rounded-xl border border-red/30 bg-red/[0.03] hover:border-red/50 transition-colors flex flex-col justify-between gap-4">
+          <div className="space-y-2.5">
+            <div className="flex items-center gap-2">
+              <span className="w-1.5 h-1.5 rounded-full bg-red animate-pulse" />
+              <span className="text-[11px] uppercase tracking-widest text-red-400 font-semibold">
+                High-Risk Queue
+              </span>
             </div>
 
-            {/* High Risk */}
-            <div>
-              <div className="flex justify-between text-xs mb-1.5">
-                <span className="text-red-400 font-semibold flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-red-400" />
-                  High Risk (&gt; 70%)
-                </span>
-                <span className="text-white font-bold tabular-nums">
-                  {churn?.high_risk_count ?? 0}
-                </span>
-              </div>
-              <div className="h-2 w-full rounded-full bg-white/10 overflow-hidden">
-                <div
-                  style={{
-                    width: `${
-                      churn?.total_members_assessed
-                        ? (churn.high_risk_count / churn.total_members_assessed) * 100
-                        : 0
-                    }%`,
-                  }}
-                  className="h-full bg-red rounded-full"
+            <div className="flex items-baseline gap-2">
+              {isLoading && !churn ? (
+                <span className="font-display text-4xl font-bold text-red tabular-nums">--</span>
+              ) : (
+                <AnimatedCounter
+                  value={highCount}
+                  className="font-display text-4xl sm:text-5xl font-bold text-red tracking-tight"
                 />
+              )}
+              <span className="text-xs font-medium text-red-400">athletes</span>
+            </div>
+
+            <p className="text-xs text-neutral-400 tabular-nums">
+              &gt; 70% probability &middot; {highSharePct}% of roster
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleInspectHighRiskQueue}
+            className="inline-flex items-center justify-between gap-2 w-full px-3 py-2 rounded-lg border border-red/30 bg-red/10 hover:bg-red/20 hover:border-red/50 text-xs font-semibold text-red-300 transition-colors cursor-pointer"
+          >
+            <span>Inspect Queue</span>
+            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        </div>
+
+        {/* Module 3: Facility Telemetry + Compact Monochrome Hourly Histogram */}
+        <div className="analytics-card lg:col-span-4 p-5 sm:p-6 rounded-xl border border-white/[0.08] bg-transparent hover:border-white/20 transition-colors flex flex-col justify-between gap-4">
+          <div className="grid grid-cols-2 gap-4 pb-3 border-b border-white/[0.08]">
+            <div>
+              <span className="text-[11px] uppercase tracking-widest text-neutral-400 font-semibold block">
+                Avg Dwell
+              </span>
+              <div className="mt-1">
+                {isLoading && !analytics ? (
+                  <span className="font-display text-2xl font-bold text-white tabular-nums">--</span>
+                ) : (
+                  <AnimatedCounter
+                    value={analytics?.average_dwell_minutes ?? 0}
+                    format={(n) => `${Math.round(n)}m`}
+                    className="font-display text-2xl font-bold text-white"
+                  />
+                )}
               </div>
+              <span className="text-[11px] text-neutral-400 tabular-nums block mt-0.5">
+                {analytics?.total_visits_this_month ?? 0} visits &middot; {periodLabel}
+              </span>
+            </div>
+
+            <div>
+              <span className="text-[11px] uppercase tracking-widest text-neutral-400 font-semibold block">
+                Peak Hour
+              </span>
+              <div className="mt-1">
+                <span className="font-display text-2xl font-bold text-white tabular-nums">
+                  {analytics?.peak_hour ?? 'N/A'}
+                </span>
+              </div>
+              <span className="text-[11px] text-neutral-400 tabular-nums block mt-0.5">
+                {growthPrefix}
+                {attendanceGrowthPct}% vs prior period
+              </span>
             </div>
           </div>
 
-          <div className="pt-3 border-t border-white/10 text-xs text-neutral-400 flex justify-between">
-            <span>
-              Model: <strong className="text-neutral-200">XGBoost v1.0</strong>
-            </span>
-            <span>
-              Eval: <strong className="text-neutral-200">LogLoss</strong>
-            </span>
+          <AnalyticsHourlyMiniChart
+            distribution={analytics?.hourly_distribution ?? []}
+            loading={isLoading}
+            periodLabel={periodLabel}
+          />
+        </div>
+      </div>
+
+      {/* Row 2: Asymmetric Data Band — 3-Color Risk Trend (67%) & Interactive Risk Donut (33%) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        <div className="analytics-card lg:col-span-8 p-5 sm:p-6 rounded-xl border border-white/[0.08] bg-transparent flex flex-col justify-between gap-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="font-display text-base sm:text-lg font-bold text-white truncate">
+                Retention &amp; Churn Risk Trend
+              </h2>
+              <p className="text-xs text-neutral-400 truncate mt-0.5">
+                {periodLabel} &middot; Low, Medium &amp; High risk cohort progression
+              </p>
+            </div>
+
+            <div className="flex items-center flex-wrap gap-3.5 shrink-0 font-body text-xs text-neutral-300">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-xs bg-emerald-500" />
+                <span>Low Risk</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-xs bg-amber-500" />
+                <span>Medium Risk</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-xs bg-red" />
+                <span>High Risk</span>
+              </span>
+            </div>
           </div>
+
+          <PerformanceAreaChart
+            points={riskTrendPoints}
+            primaryLabel="Low Risk"
+            secondaryLabel="Medium Risk"
+            tertiaryLabel="High Risk"
+            primaryColor="#10B981"
+            secondaryColor="#F59E0B"
+            tertiaryColor="#E50913"
+            secondaryDashed={false}
+            multiAreaFill
+            hideLegend
+            formatValue={(n) => `${Math.round(n)} members`}
+            formatCompact={(n) => `${Math.round(n)}`}
+            tooltipSummary={(pt) => ({
+              label: 'Total Tracked',
+              value: `${Math.round(pt.primary + (pt.secondary ?? 0) + (pt.tertiary ?? 0))} members`,
+              tone: 'neutral',
+            })}
+            animateKey={`analytics-risk-trend-${dateFilter.mode}-${periodLabel}`}
+            emptyMessage={`No retention risk trend data recorded in ${periodLabel}.`}
+            loading={isLoading}
+          />
+        </div>
+
+        <div className="analytics-card lg:col-span-4">
+          <AllocationDonutCard
+            title="XGBoost Risk Allocation"
+            subtitle={`${totalAssessed} assessed profiles`}
+            statusBadge={{
+              label: retentionStatus.label,
+              tone: retentionStatus.tone,
+            }}
+            centerValue={`${retentionPct.toFixed(1)}%`}
+            centerLabel="Retention"
+            segments={riskSegments}
+            loading={isLoading}
+            emptyMessage="No churn classifications available."
+            bottomFooter={
+              <div className="pt-3 border-t border-white/[0.08] text-[11px] text-neutral-400 flex items-center justify-between gap-2 tabular-nums">
+                <span>
+                  Model: <strong className="text-neutral-200">XGBoost v1.0</strong>
+                </span>
+                <span>
+                  Eval: <strong className="text-neutral-200">LogLoss</strong>
+                </span>
+              </div>
+            }
+          />
         </div>
       </div>
 
       {/* At-Risk Member Roster Section */}
-      <div className="analytics-card space-y-4">
+      <div ref={rosterRef} className="analytics-card space-y-4 scroll-mt-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h2 className="font-display text-xl font-bold uppercase tracking-tight text-white">
@@ -654,7 +731,7 @@ export function ManageAnalyticsPage() {
                 placeholder="Search athlete or code..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-56 px-3 py-2 pl-8 rounded-lg border border-white/14 bg-surface text-white placeholder-neutral-500 text-xs focus:outline-none focus:border-red"
+                className="w-56 px-3 py-2 pl-8 rounded-lg border border-white/12 bg-transparent text-white placeholder-neutral-500 text-xs focus:outline-none focus:border-red"
               />
               <svg
                 className="w-3.5 h-3.5 text-neutral-400 absolute left-2.5 top-2.5"
